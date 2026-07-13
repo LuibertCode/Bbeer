@@ -5,27 +5,66 @@
 
 import { Platform } from 'react-native';
 
-const tintColorLight = '#0a7ea4';
-const tintColorDark = '#fff';
+const tintColorLight = '#B3722C';
+const tintColorDark = '#E5A855';
 
 export const Colors = {
   light: {
-    text: '#11181C',
-    background: '#fff',
+    text: '#241A10',
+    background: '#FBF7F1',
+    card: '#F4EBDC',
+    cardAlt: '#EDE0CB',
+    border: '#E5D5B8',
     tint: tintColorLight,
-    icon: '#687076',
-    tabIconDefault: '#687076',
+    tintSoft: '#B3722C1F',
+    icon: '#8A7357',
+    tabIconDefault: '#8A7357',
     tabIconSelected: tintColorLight,
   },
   dark: {
-    text: '#ECEDEE',
-    background: '#151718',
+    text: '#F5EADA',
+    background: '#161109',
+    card: '#231A10',
+    cardAlt: '#2E2214',
+    border: '#3B2C18',
     tint: tintColorDark,
-    icon: '#9BA1A6',
-    tabIconDefault: '#9BA1A6',
+    tintSoft: '#E5A85529',
+    icon: '#BBA98A',
+    tabIconDefault: '#BBA98A',
     tabIconSelected: tintColorDark,
   },
 };
+
+export const AccentGradient = {
+  light: ['#DE9F52', '#A8641F'] as const,
+  dark: ['#F2C57E', '#C4832F'] as const,
+};
+
+export const Shadow = Platform.select({
+  web: {
+    boxShadow: '0 6px 16px rgba(30, 20, 6, 0.16)',
+  },
+  default: {
+    shadowColor: '#1A1006',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.16,
+    shadowRadius: 10,
+    elevation: 4,
+  },
+}) as object;
+
+export const SoftShadow = Platform.select({
+  web: {
+    boxShadow: '0 2px 8px rgba(30, 20, 6, 0.10)',
+  },
+  default: {
+    shadowColor: '#1A1006',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 6,
+    elevation: 2,
+  },
+}) as object;
 
 export const Fonts = Platform.select({
   ios: {
