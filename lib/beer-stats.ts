@@ -1,21 +1,15 @@
-export function groupByDay(timestamps: number[]) {
-  const map = new Map<string, { date: Date; count: number }>();
+export function groupByDay(timestamps: number[]): Date[] {
+  const map = new Map<string, Date>();
   for (const timestamp of timestamps) {
     const date = new Date(timestamp);
-    const key = date.toDateString();
-    const existing = map.get(key);
-    if (existing) {
-      existing.count += 1;
-    } else {
-      map.set(key, { date, count: 1 });
-    }
+    map.set(date.toDateString(), date);
   }
   return Array.from(map.values());
 }
 
-export function computeStreak(days: { date: Date }[]) {
+export function computeStreak(days: Date[]) {
   if (days.length === 0) return 0;
-  const daySet = new Set(days.map((d) => d.date.toDateString()));
+  const daySet = new Set(days.map((d) => d.toDateString()));
   const cursor = new Date();
   cursor.setHours(0, 0, 0, 0);
   let streak = 0;

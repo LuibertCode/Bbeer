@@ -14,9 +14,9 @@ type FriendsContextValue = {
   outgoingRequestIds: string[];
   blockedUsers: Person[];
   loading: boolean;
-  refresh: () => Promise<void>;
   searchProfiles: (query: string) => Promise<Person[]>;
   sendRequest: (targetId: string) => Promise<void>;
+  cancelRequest: (targetId: string) => Promise<void>;
   acceptRequest: (requesterId: string) => Promise<void>;
   declineRequest: (requesterId: string) => Promise<void>;
   removeFriend: (friendId: string) => Promise<void>;
@@ -115,6 +115,18 @@ export function FriendsProvider({ children }: PropsWithChildren) {
     await refresh();
   };
 
+  const cancelRequest = async (targetId: string) => {
+    const { error } = await supabase
+      .from('friendships')
+      .delete()
+      .eq('user_id', userId)
+      .eq('friend_id', targetId)
+      .eq('status', 'pending');
+    if (error) throw error;
+
+    await refresh();
+  };
+
   const acceptRequest = async (requesterId: string) => {
     const { error } = await supabase.rpc('accept_friend_request', { p_requester_id: requesterId });
     if (error) throw error;
@@ -174,9 +186,9 @@ export function FriendsProvider({ children }: PropsWithChildren) {
         outgoingRequestIds,
         blockedUsers,
         loading,
-        refresh,
         searchProfiles,
         sendRequest,
+        cancelRequest,
         acceptRequest,
         declineRequest,
         removeFriend,
