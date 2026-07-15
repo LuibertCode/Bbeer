@@ -60,7 +60,7 @@ export default function FriendsScreen() {
           if (!cancelled) setResults(people);
         })
         .catch((error) => {
-          if (!cancelled) Alert.alert('Haku epäonnistui', getErrorMessage(error));
+          if (!cancelled) Alert.alert('Search failed', getErrorMessage(error));
         })
         .finally(() => {
           if (!cancelled) setSearching(false);
@@ -77,17 +77,17 @@ export default function FriendsScreen() {
     try {
       await action();
     } catch (error) {
-      Alert.alert('Toiminto epäonnistui', getErrorMessage(error));
+      Alert.alert('Action failed', getErrorMessage(error));
     } finally {
       setPendingIds((prev) => prev.filter((p) => p !== id));
     }
   };
 
   const handleRemoveFriend = (person: Person) => {
-    Alert.alert('Poista kaveri', `Haluatko varmasti poistaa käyttäjän @${person.username} kavereistasi?`, [
-      { text: 'Peruuta', style: 'cancel' },
+    Alert.alert('Remove friend', `Are you sure you want to remove @${person.username} from your friends?`, [
+      { text: 'Cancel', style: 'cancel' },
       {
-        text: 'Poista',
+        text: 'Remove',
         style: 'destructive',
         onPress: () => withPending(person.id, () => removeFriend(person.id)),
       },
@@ -96,12 +96,12 @@ export default function FriendsScreen() {
 
   const handleBlockUser = (person: Person) => {
     Alert.alert(
-      'Estä käyttäjä',
-      `Haluatko varmasti estää käyttäjän @${person.username}? Kaveruus poistuu, eikä hän voi enää löytää sinua haussa tai lähettää pyyntöjä. Voit poistaa eston myöhemmin Asetukset -> Yksityisyys.`,
+      'Block user',
+      `Are you sure you want to block @${person.username}? The friendship will be removed, and they won't be able to find you in search or send requests. You can unblock them later under Settings -> Privacy.`,
       [
-        { text: 'Peruuta', style: 'cancel' },
+        { text: 'Cancel', style: 'cancel' },
         {
-          text: 'Estä',
+          text: 'Block',
           style: 'destructive',
           onPress: () => withPending(person.id, () => blockUser(person.id)),
         },
@@ -122,7 +122,7 @@ export default function FriendsScreen() {
           <TextInput
             value={query}
             onChangeText={setQuery}
-            placeholder="Etsi käyttäjänimellä"
+            placeholder="Search by username"
             placeholderTextColor="#8888"
             autoCapitalize="none"
             style={[styles.searchInput, { color: textColor }]}
@@ -131,11 +131,11 @@ export default function FriendsScreen() {
 
         {query.trim().length > 0 && (
           <View style={styles.section}>
-            <ThemedText type="eyebrow">Hakutulokset</ThemedText>
+            <ThemedText type="eyebrow">Search results</ThemedText>
             {searching ? (
               <ActivityIndicator />
             ) : results.length === 0 ? (
-              <ThemedText style={styles.emptyText}>Ei tuloksia.</ThemedText>
+              <ThemedText style={styles.emptyText}>No results.</ThemedText>
             ) : (
               <View style={styles.list}>
                 {results.map((person) => {
@@ -154,7 +154,7 @@ export default function FriendsScreen() {
                         <ThemedText type="defaultSemiBold">{person.username}</ThemedText>
                       </View>
                       {isFriend ? (
-                        <ThemedText style={styles.friendLabel}>Kaveri</ThemedText>
+                        <ThemedText style={styles.friendLabel}>Friend</ThemedText>
                       ) : isIncoming ? (
                         <Pressable
                           onPress={() => withPending(person.id, () => acceptRequest(person.id))}
@@ -163,7 +163,7 @@ export default function FriendsScreen() {
                             styles.addButton,
                             { backgroundColor: tint, opacity: pressed || isBusy ? 0.85 : 1 },
                           ]}>
-                          <ThemedText style={styles.addButtonText}>Hyväksy</ThemedText>
+                          <ThemedText style={styles.addButtonText}>Accept</ThemedText>
                         </Pressable>
                       ) : (
                         <Pressable
@@ -174,7 +174,7 @@ export default function FriendsScreen() {
                             { backgroundColor: isOutgoing ? '#8882' : tint, opacity: pressed ? 0.85 : 1 },
                           ]}>
                           <ThemedText style={[styles.addButtonText, isOutgoing && { color: textColor }]}>
-                            {isOutgoing ? 'Lähetetty' : 'Lisää'}
+                            {isOutgoing ? 'Sent' : 'Add'}
                           </ThemedText>
                         </Pressable>
                       )}
@@ -188,7 +188,7 @@ export default function FriendsScreen() {
 
         {incomingRequests.length > 0 && (
           <View style={styles.section}>
-            <ThemedText type="eyebrow">Seurantapyynnöt</ThemedText>
+            <ThemedText type="eyebrow">Friend requests</ThemedText>
             <View style={styles.list}>
               {incomingRequests.map((person) => (
                 <ThemedView
@@ -236,12 +236,12 @@ export default function FriendsScreen() {
         )}
 
         <View style={styles.section}>
-          <ThemedText type="eyebrow">Kaverit · {friends.length}</ThemedText>
+          <ThemedText type="eyebrow">Friends · {friends.length}</ThemedText>
           {loading ? (
             <ActivityIndicator />
           ) : friends.length === 0 ? (
             <ThemedText style={styles.emptyText}>
-              Ei vielä kavereita. Etsi käyttäjänimellä yllä ja lähetä pyyntö.
+              No friends yet. Search by username above and send a request.
             </ThemedText>
           ) : (
             <View style={styles.list}>

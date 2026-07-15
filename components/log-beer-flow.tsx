@@ -21,7 +21,7 @@ import { useBeer } from '@/contexts/beer-context';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { getErrorMessage } from '@/lib/format';
 
-export const CAPTION_PLACEHOLDER = "Let's drink ohrapirtelö";
+export const CAPTION_PLACEHOLDER = "Let's crack open a cold one";
 
 export function useLogBeerFlow(onSaved?: () => void | Promise<void>) {
   const { addBeer } = useBeer();
@@ -34,7 +34,7 @@ export function useLogBeerFlow(onSaved?: () => void | Promise<void>) {
 
     const permission = await ImagePicker.requestCameraPermissionsAsync();
     if (!permission.granted) {
-      Alert.alert('Kameraa ei voitu avata', 'Salli kameran käyttö merkataksesi kaljan kuvalla.');
+      Alert.alert('Could not open camera', 'Allow camera access to log a beer with a photo.');
       return;
     }
 
@@ -61,7 +61,7 @@ export function useLogBeerFlow(onSaved?: () => void | Promise<void>) {
       await onSaved?.();
     } catch (error) {
       console.error('addBeer failed:', error);
-      Alert.alert('Tallennus epäonnistui', getErrorMessage(error));
+      Alert.alert('Save failed', getErrorMessage(error));
     } finally {
       setSaving(false);
     }
@@ -105,7 +105,7 @@ export function LogBeerModal({
           {imageUri && <Image source={{ uri: imageUri }} style={styles.modalImage} contentFit="cover" />}
           <TextInput
             style={[styles.captionInput, { color: textColor }]}
-            placeholder={CAPTION_PLACEHOLDER}
+            placeholder="Write a caption..."
             placeholderTextColor="#8888"
             value={caption}
             onChangeText={onChangeCaption}
@@ -115,7 +115,7 @@ export function LogBeerModal({
               style={[styles.modalCancelButton, saving && styles.buttonDisabled]}
               onPress={onCancel}
               disabled={saving}>
-              <ThemedText>Peruuta</ThemedText>
+              <ThemedText>Cancel</ThemedText>
             </Pressable>
             <Pressable
               style={[styles.modalSaveButton, saving && styles.buttonDisabled]}
@@ -124,7 +124,7 @@ export function LogBeerModal({
               {saving ? (
                 <ActivityIndicator color="#fff" />
               ) : (
-                <ThemedText style={styles.modalSaveButtonText}>Jaa feediin</ThemedText>
+                <ThemedText style={styles.modalSaveButtonText}>Post to feed</ThemedText>
               )}
             </Pressable>
           </View>

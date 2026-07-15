@@ -33,7 +33,7 @@ function BlockedRow({ person, onUnblock, last }: { person: Person; onUnblock: ()
     <View style={[styles.row, !last && [styles.rowDivider, { borderBottomColor: dividerColor }]]}>
       <ThemedText style={styles.rowUsername}>@{person.username}</ThemedText>
       <Pressable onPress={onUnblock} hitSlop={8}>
-        <ThemedText type="link">Poista esto</ThemedText>
+        <ThemedText type="link">Unblock</ThemedText>
       </Pressable>
     </View>
   );
@@ -51,7 +51,7 @@ export default function PrivacyScreen() {
     try {
       await setDiscoverable(value);
     } catch (error) {
-      Alert.alert('Asetuksen tallennus epäonnistui', getErrorMessage(error));
+      Alert.alert('Failed to save setting', getErrorMessage(error));
     } finally {
       setDiscoverableSaving(false);
     }
@@ -60,22 +60,22 @@ export default function PrivacyScreen() {
   const handleUnblock = (person: Person) => {
     setPendingIds((prev) => [...prev, person.id]);
     unblockUser(person.id)
-      .catch((error) => Alert.alert('Eston poisto epäonnistui', getErrorMessage(error)))
+      .catch((error) => Alert.alert('Failed to unblock', getErrorMessage(error)))
       .finally(() => setPendingIds((prev) => prev.filter((id) => id !== person.id)));
   };
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['bottom']}>
       <ScrollView style={styles.container} contentContainerStyle={styles.contentContainer}>
-        <Section title="Näkyvyys">
+        <Section title="Visibility">
           <View style={styles.row}>
             <View style={styles.rowIcon}>
               <IconSymbol name="magnifyingglass" size={18} color={textSecondary} />
             </View>
             <View style={styles.rowText}>
-              <ThemedText type="default">Näy kaverihaussa</ThemedText>
+              <ThemedText type="default">Show up in friend search</ThemedText>
               <ThemedText style={styles.rowDescription}>
-                Muut käyttäjät löytävät profiilisi kun he etsivät käyttäjänimellä
+                Other users can find your profile when they search by username
               </ThemedText>
             </View>
             <Switch
@@ -86,10 +86,10 @@ export default function PrivacyScreen() {
           </View>
         </Section>
 
-        <Section title={`Estetyt käyttäjät · ${blockedUsers.length}`}>
+        <Section title={`Blocked users · ${blockedUsers.length}`}>
           {blockedUsers.length === 0 ? (
             <View style={styles.row}>
-              <ThemedText style={styles.emptyText}>Et ole estänyt ketään.</ThemedText>
+              <ThemedText style={styles.emptyText}>You haven't blocked anyone.</ThemedText>
             </View>
           ) : (
             blockedUsers.map((person, index) => (

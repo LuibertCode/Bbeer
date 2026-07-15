@@ -112,23 +112,23 @@ export default function ActivityScreen() {
       setEditingEntry(null);
       setCaptionDraft('');
     } catch (error) {
-      Alert.alert('Tallennus epäonnistui', getErrorMessage(error));
+      Alert.alert('Save failed', getErrorMessage(error));
     } finally {
       setSaving(false);
     }
   };
 
   const handleDelete = (entry: BeerEntry) => {
-    Alert.alert('Poista päivitys', 'Haluatko varmasti poistaa tämän kaljamerkinnän?', [
-      { text: 'Peruuta', style: 'cancel' },
+    Alert.alert('Delete entry', 'Are you sure you want to delete this beer entry?', [
+      { text: 'Cancel', style: 'cancel' },
       {
-        text: 'Poista',
+        text: 'Delete',
         style: 'destructive',
         onPress: async () => {
           try {
             await deleteBeer(entry.id);
           } catch (error) {
-            Alert.alert('Poisto epäonnistui', getErrorMessage(error));
+            Alert.alert('Delete failed', getErrorMessage(error));
           }
         },
       },
@@ -139,7 +139,7 @@ export default function ActivityScreen() {
     <SafeAreaView style={styles.safeArea} edges={['top']}>
       <ScrollView style={styles.container} contentContainerStyle={styles.contentContainer}>
         <ThemedText type="title">My Activity</ThemedText>
-        <ThemedText style={styles.subtitle}>Sinun kaljahistoriasi</ThemedText>
+        <ThemedText style={styles.subtitle}>Your beer history</ThemedText>
 
         <View style={styles.statsGrid}>
           <ThemedView style={[styles.statCard, { backgroundColor: cardColor, borderColor }]} elevated>
@@ -147,35 +147,35 @@ export default function ActivityScreen() {
             <ThemedText type="title" style={styles.statCardValue}>
               {totalCount}
             </ThemedText>
-            <ThemedText type="eyebrow">Yhteensä</ThemedText>
+            <ThemedText type="eyebrow">Total</ThemedText>
           </ThemedView>
           <ThemedView style={[styles.statCard, { backgroundColor: cardColor, borderColor }]} elevated>
             <StatBadgeIcon name="chart.bar.fill" color={tint} soft={tintSoft} />
             <ThemedText type="title" style={styles.statCardValue}>
               {weekCount}
             </ThemedText>
-            <ThemedText type="eyebrow">Tällä viikolla</ThemedText>
+            <ThemedText type="eyebrow">This week</ThemedText>
           </ThemedView>
           <ThemedView style={[styles.statCard, { backgroundColor: cardColor, borderColor }]} elevated>
             <StatBadgeIcon name="flame.fill" color={tint} soft={tintSoft} />
             <ThemedText type="title" style={styles.statCardValue}>
               {streak}
             </ThemedText>
-            <ThemedText type="eyebrow">Putki (pv)</ThemedText>
+            <ThemedText type="eyebrow">Streak (days)</ThemedText>
           </ThemedView>
           <ThemedView style={[styles.statCard, { backgroundColor: cardColor, borderColor }]} elevated>
             <StatBadgeIcon name="chevron.left.forwardslash.chevron.right" color={tint} soft={tintSoft} />
             <ThemedText type="title" style={styles.statCardValue}>
               {average}
             </ThemedText>
-            <ThemedText type="eyebrow">Ka. / päivä</ThemedText>
+            <ThemedText type="eyebrow">Avg. / day</ThemedText>
           </ThemedView>
         </View>
 
         {pastEvenings.length > 0 && (
           <View style={styles.eveningHistorySection}>
             <ThemedText type="subtitle" style={styles.historyTitle}>
-              Illat
+              Evenings
             </ThemedText>
             {pastEvenings.map((evening) => (
               <EveningHistoryRow key={evening.id} evening={evening} />
@@ -184,14 +184,14 @@ export default function ActivityScreen() {
         )}
 
         <ThemedText type="subtitle" style={styles.historyTitle}>
-          Omat päivitykset
+          My entries
         </ThemedText>
 
         {entries.length === 0 ? (
           <ThemedView style={styles.emptyState}>
             <ThemedText style={styles.emptyEmoji}>📊</ThemedText>
             <ThemedText style={styles.emptyText}>
-              Merkkaa ensimmäinen kalja Feed-välilehdellä nähdäksesi tilastosi.
+              Log your first beer on the Feed tab to see your stats.
             </ThemedText>
           </ThemedView>
         ) : (
@@ -211,7 +211,7 @@ export default function ActivityScreen() {
             )}
             <TextInput
               style={[styles.captionInput, { color: textColor }]}
-              placeholder="Kirjoita kuvateksti"
+              placeholder="Write a caption"
               placeholderTextColor="#8888"
               value={captionDraft}
               onChangeText={setCaptionDraft}
@@ -221,13 +221,13 @@ export default function ActivityScreen() {
                 style={[styles.modalCancelButton, saving && styles.buttonDisabled]}
                 onPress={handleCancelEdit}
                 disabled={saving}>
-                <ThemedText>Peruuta</ThemedText>
+                <ThemedText>Cancel</ThemedText>
               </Pressable>
               <Pressable
                 style={[styles.modalSaveButton, saving && styles.buttonDisabled]}
                 onPress={handleSaveEdit}
                 disabled={saving}>
-                <ThemedText style={styles.modalSaveButtonText}>{saving ? 'Tallennetaan…' : 'Tallenna'}</ThemedText>
+                <ThemedText style={styles.modalSaveButtonText}>{saving ? 'Saving…' : 'Save'}</ThemedText>
               </Pressable>
             </View>
           </ThemedView>

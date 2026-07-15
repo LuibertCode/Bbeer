@@ -39,17 +39,17 @@ export function CreateProfileScreen() {
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.flex}>
         <View style={styles.content}>
           <ThemedText type="title" style={styles.title}>
-            🍻 Valitse käyttäjänimi
+            🍻 Choose a username
           </ThemedText>
           <ThemedText style={styles.subtitle}>
-            Kaverisi löytävät sinut tällä nimellä. 3-20 merkkiä: kirjaimia, numeroita tai alaviivoja.
+            Your friends will find you by this name. 3-20 characters: letters, numbers, or underscores.
           </ThemedText>
 
           <ThemedView style={[styles.card, { backgroundColor: cardColor, borderColor }]} elevated>
             <TextInput
               value={username}
               onChangeText={setUsername}
-              placeholder="esim. luukas123"
+              placeholder="e.g. johndoe123"
               placeholderTextColor="#8888"
               autoCapitalize="none"
               autoCorrect={false}
@@ -73,7 +73,7 @@ export function CreateProfileScreen() {
                 {submitting ? (
                   <ActivityIndicator color="#fff" />
                 ) : (
-                  <ThemedText style={styles.submitButtonText}>Jatka</ThemedText>
+                  <ThemedText style={styles.submitButtonText}>Continue</ThemedText>
                 )}
               </LinearGradient>
             </Pressable>

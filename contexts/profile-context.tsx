@@ -24,7 +24,7 @@ const USERNAME_PATTERN = /^[A-Za-z0-9_]{3,20}$/;
 
 function validateUsername(username: string) {
   if (!USERNAME_PATTERN.test(username)) {
-    throw new Error('Käyttäjänimen tulee olla 3-20 merkkiä: kirjaimia, numeroita tai alaviivoja.');
+    throw new Error('Username must be 3-20 characters: letters, numbers, or underscores.');
   }
 }
 
@@ -65,7 +65,7 @@ export function ProfileProvider({ children }: PropsWithChildren) {
       .single();
 
     if (error) {
-      if (error.code === '23505') throw new Error('Käyttäjänimi on jo varattu.');
+      if (error.code === '23505') throw new Error('Username is already taken.');
       throw error;
     }
 
@@ -83,7 +83,7 @@ export function ProfileProvider({ children }: PropsWithChildren) {
       .single();
 
     if (error) {
-      if (error.code === '23505') throw new Error('Käyttäjänimi on jo varattu.');
+      if (error.code === '23505') throw new Error('Username is already taken.');
       throw error;
     }
 
@@ -103,9 +103,24 @@ export function ProfileProvider({ children }: PropsWithChildren) {
   };
 
   // Deleting auth.users cascades through every other table (see
-  // delete_own_account() in schema.sql); the caller is responsible for
-  // signing out afterwards to clear the now-orphaned local session.
+  // delete_own_account() in schema.sql), but storage.objects has no FK to
+  // it, so the user's beer photos would otherwise be orphaned. Storage
+  // deletes have to go through this API (not raw SQL on storage.objects)
+  // to actually remove the underlying file, and have to happen first,
+  // while auth.uid() -- which the storage RLS policies key off -- still
+  // resolves to this user.
   const deleteAccount = async () => {
+    const { data: files, error: listError } = await supabase.storage
+      .from('beer-photos')
+      .list(userId, { limit: 1000 });
+    if (listError) throw listError;
+
+    if (files && files.length > 0) {
+      const paths = files.map((file) => `${userId}/${file.name}`);
+      const { error: removeError } = await supabase.storage.from('beer-photos').remove(paths);
+      if (removeError) throw removeError;
+    }
+
     const { error } = await supabase.rpc('delete_own_account');
     if (error) throw error;
   };

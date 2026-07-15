@@ -31,13 +31,13 @@ async function requestPushToken(): Promise<string> {
     status = (await Notifications.requestPermissionsAsync()).status;
   }
   if (status !== 'granted') {
-    throw new Error('Ilmoitusoikeutta ei myönnetty. Salli ilmoitukset laitteen asetuksista.');
+    throw new Error('Notification permission was not granted. Enable notifications in your device settings.');
   }
 
   const projectId = Constants.expoConfig?.extra?.eas?.projectId;
   if (!projectId) {
     throw new Error(
-      'Sovellusta ei ole vielä yhdistetty EAS-projektiin, joten push-tokenia ei voi hakea. Aja "eas init" projektin juuressa.'
+      "The app isn't linked to an EAS project yet, so a push token can't be fetched. Run \"eas init\" in the project root."
     );
   }
 

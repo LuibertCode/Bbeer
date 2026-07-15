@@ -43,10 +43,9 @@ function ProfileGate() {
         <BeerProvider>
           <Stack screenOptions={{ headerBackButtonDisplayMode: 'minimal' }}>
             <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-            <Stack.Screen name="modal" options={{ presentation: 'modal', title: 'Modal' }} />
-            <Stack.Screen name="evening" options={{ title: 'Illan feed' }} />
-            <Stack.Screen name="friend" options={{ title: 'Profiili' }} />
-            <Stack.Screen name="privacy" options={{ title: 'Yksityisyys' }} />
+            <Stack.Screen name="evening" options={{ title: 'Evening feed' }} />
+            <Stack.Screen name="friend" options={{ title: 'Profile' }} />
+            <Stack.Screen name="privacy" options={{ title: 'Privacy' }} />
           </Stack>
         </BeerProvider>
       </EveningProvider>

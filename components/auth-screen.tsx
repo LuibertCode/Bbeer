@@ -45,7 +45,7 @@ export function AuthScreen() {
     setInfo(null);
 
     if (!email.trim() || !password) {
-      setError('Täytä sähköposti ja salasana.');
+      setError('Please fill in both email and password.');
       return;
     }
 
@@ -58,7 +58,7 @@ export function AuthScreen() {
       if (error) {
         setError(error);
       } else if (needsEmailConfirmation) {
-        setInfo('Tarkista sähköpostisi ja vahvista tilisi ennen kirjautumista.');
+        setInfo('Check your email and confirm your account before signing in.');
       }
     }
     setSubmitting(false);
@@ -74,14 +74,14 @@ export function AuthScreen() {
             🍻 Bbeer
           </ThemedText>
           <ThemedText style={styles.subtitle}>
-            {mode === 'signIn' ? 'Kirjaudu sisään jatkaaksesi' : 'Luo tili aloittaaksesi'}
+            {mode === 'signIn' ? 'Sign in to continue' : 'Create an account to get started'}
           </ThemedText>
 
           <ThemedView style={[styles.card, { backgroundColor: cardColor, borderColor }]} elevated>
             <TextInput
               value={email}
               onChangeText={setEmail}
-              placeholder="Sähköposti"
+              placeholder="Email"
               placeholderTextColor="#8888"
               autoCapitalize="none"
               autoComplete="email"
@@ -91,7 +91,7 @@ export function AuthScreen() {
             <TextInput
               value={password}
               onChangeText={setPassword}
-              placeholder="Salasana"
+              placeholder="Password"
               placeholderTextColor="#8888"
               secureTextEntry
               autoCapitalize="none"
@@ -114,7 +114,7 @@ export function AuthScreen() {
                   <ActivityIndicator color="#fff" />
                 ) : (
                   <ThemedText style={styles.submitButtonText}>
-                    {mode === 'signIn' ? 'Kirjaudu sisään' : 'Luo tili'}
+                    {mode === 'signIn' ? 'Sign in' : 'Create account'}
                   </ThemedText>
                 )}
               </LinearGradient>
@@ -123,7 +123,7 @@ export function AuthScreen() {
 
           <Pressable onPress={switchMode} style={styles.switchModeButton}>
             <ThemedText style={styles.switchModeText}>
-              {mode === 'signIn' ? 'Ei vielä tiliä? Luo tili' : 'Onko sinulla jo tili? Kirjaudu sisään'}
+              {mode === 'signIn' ? "Don't have an account? Create one" : 'Already have an account? Sign in'}
             </ThemedText>
           </Pressable>
         </View>

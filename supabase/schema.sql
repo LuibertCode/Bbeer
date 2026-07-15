@@ -178,7 +178,7 @@ begin
   where user_id = p_requester_id and friend_id = auth.uid() and status = 'pending';
 
   if not found then
-    raise exception 'Kaveripyyntöä ei löytynyt.';
+    raise exception 'Friend request not found.';
   end if;
 
   insert into public.friendships (user_id, friend_id, status)
@@ -306,7 +306,7 @@ begin
   where join_code = upper(trim(p_join_code)) and status = 'active';
 
   if not found then
-    raise exception 'Koodilla ei löytynyt aktiivista iltaa.';
+    raise exception 'No active evening found with that code.';
   end if;
 
   insert into public.evening_participants (evening_id, user_id)
@@ -459,7 +459,7 @@ begin
       body := jsonb_build_object(
         'to', v_token.token,
         'title', 'Bbeer',
-        'body', coalesce(v_host_username, 'Kaveri') || ' aloitti illan "' || new.name || '"',
+        'body', coalesce(v_host_username, 'A friend') || ' started the evening "' || new.name || '"',
         'data', jsonb_build_object('eveningId', new.id)
       )
     );
@@ -478,9 +478,10 @@ create trigger on_evening_created
 -- because "authenticated" has no privileges on auth.users; every other
 -- table here (profiles, friendships, blocks, evenings, evening_participants,
 -- beers, push_tokens) cascades off auth.users' id, so this one delete
--- clears the user's data everywhere except their uploaded beer photos --
--- storage.objects has no FK to auth.users, so those are orphaned, not
--- removed.
+-- clears the user's data everywhere except storage -- storage.objects has
+-- no FK to auth.users, so the caller (deleteAccount() in
+-- profile-context.tsx) removes the user's beer photos via the Storage API
+-- first, while still authenticated as them.
 create or replace function public.delete_own_account()
 returns void
 language plpgsql

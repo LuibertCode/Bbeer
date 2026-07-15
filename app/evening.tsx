@@ -81,19 +81,19 @@ export default function EveningScreen() {
   const handleShare = () => {
     if (!evening) return;
     Share.share({
-      message: `Liity iltaani "${evening.name}" Bbeer-sovelluksessa koodilla ${evening.joinCode}`,
+      message: `Join my evening "${evening.name}" on Bbeer with code ${evening.joinCode}`,
     });
   };
 
   const handleEnd = () => {
     if (!evening) return;
     Alert.alert(
-      'Lopeta ilta',
-      'Haluatko tallentaa illan historiaan vai poistaa sen kokonaan? Historiaan tallennettuna kuvat näkyvät jatkossakin vain illan omassa feedissä; poistettuna ne siirtyvät takaisin jokaisen normaaliin feediin.',
+      'End evening',
+      "Save the evening to your history, or delete it entirely? Saved, the photos stay visible in the evening's own feed; deleted, they move back into everyone's normal feed.",
       [
-        { text: 'Peruuta', style: 'cancel' },
+        { text: 'Cancel', style: 'cancel' },
         {
-          text: 'Poista',
+          text: 'Delete',
           style: 'destructive',
           onPress: async () => {
             setBusy(true);
@@ -102,21 +102,21 @@ export default function EveningScreen() {
               await refreshFeed();
               router.back();
             } catch (error) {
-              Alert.alert('Illan poisto epäonnistui', getErrorMessage(error));
+              Alert.alert('Failed to delete evening', getErrorMessage(error));
             } finally {
               setBusy(false);
             }
           },
         },
         {
-          text: 'Tallenna historiaan',
+          text: 'Save to history',
           onPress: async () => {
             setBusy(true);
             try {
               await endEvening();
               router.back();
             } catch (error) {
-              Alert.alert('Illan lopetus epäonnistui', getErrorMessage(error));
+              Alert.alert('Failed to end evening', getErrorMessage(error));
             } finally {
               setBusy(false);
             }
@@ -128,10 +128,10 @@ export default function EveningScreen() {
 
   const handleDeleteEnded = () => {
     if (!evening) return;
-    Alert.alert('Poista ilta', `Poistetaanko "${evening.name}" pysyvästi historiasta?`, [
-      { text: 'Peruuta', style: 'cancel' },
+    Alert.alert('Delete evening', `Permanently delete "${evening.name}" from your history?`, [
+      { text: 'Cancel', style: 'cancel' },
       {
-        text: 'Poista',
+        text: 'Delete',
         style: 'destructive',
         onPress: async () => {
           setBusy(true);
@@ -140,7 +140,7 @@ export default function EveningScreen() {
             await refreshFeed();
             router.back();
           } catch (error) {
-            Alert.alert('Poisto epäonnistui', getErrorMessage(error));
+            Alert.alert('Delete failed', getErrorMessage(error));
           } finally {
             setBusy(false);
           }
@@ -160,7 +160,7 @@ export default function EveningScreen() {
   if (!evening) {
     return (
       <ThemedView style={styles.emptyContainer}>
-        <ThemedText style={styles.emptyText}>Iltaa ei löytynyt.</ThemedText>
+        <ThemedText style={styles.emptyText}>Evening not found.</ThemedText>
       </ThemedView>
     );
   }
@@ -174,11 +174,11 @@ export default function EveningScreen() {
         <ThemedText type="title">🍻 {evening.name}</ThemedText>
         <View style={[styles.codeRow, { backgroundColor: tintSoft }]}>
           <ThemedText type="defaultSemiBold" style={{ color: tint }}>
-            Koodi: {evening.joinCode}
+            Code: {evening.joinCode}
           </ThemedText>
           {evening.status === 'active' && (
             <Pressable onPress={handleShare} hitSlop={8}>
-              <ThemedText type="link">Jaa</ThemedText>
+              <ThemedText type="link">Share</ThemedText>
             </Pressable>
           )}
         </View>
@@ -187,7 +187,7 @@ export default function EveningScreen() {
           <Pressable
             onPress={logBeer.capture}
             style={({ pressed }) => [styles.addButton, { backgroundColor: tint, opacity: pressed ? 0.88 : 1 }]}>
-            <ThemedText style={styles.addButtonText}>🍺 Lisää juoma</ThemedText>
+            <ThemedText style={styles.addButtonText}>🍺 Add a drink</ThemedText>
           </Pressable>
         )}
 
@@ -198,8 +198,8 @@ export default function EveningScreen() {
             <ThemedText style={styles.emptyEmoji}>🍺</ThemedText>
             <ThemedText style={styles.emptyText}>
               {isCurrentActive
-                ? 'Ei vielä juomia illan kansiossa. Paina yllä olevaa nappia lisätäksesi ensimmäisen.'
-                : 'Iltaan ei kirjattu yhtään juomaa.'}
+                ? "No drinks in this evening's folder yet. Tap the button above to add the first one."
+                : 'No drinks were logged for this evening.'}
             </ThemedText>
           </ThemedView>
         ) : (
@@ -214,7 +214,7 @@ export default function EveningScreen() {
               <View style={styles.entryBody}>
                 <ThemedText type="defaultSemiBold">{entry.caption}</ThemedText>
                 <ThemedText style={styles.entryMeta}>
-                  {entry.userId === userId ? 'Sinä' : 'Osallistuja'} · {formatTime(entry.timestamp)}
+                  {entry.userId === userId ? 'You' : 'Participant'} · {formatTime(entry.timestamp)}
                 </ThemedText>
               </View>
             </ThemedView>
@@ -226,7 +226,7 @@ export default function EveningScreen() {
             onPress={handleEnd}
             disabled={busy}
             style={({ pressed }) => [styles.endButton, { borderColor, opacity: pressed || busy ? 0.7 : 1 }]}>
-            <ThemedText type="defaultSemiBold">{busy ? 'Käsitellään…' : 'Lopeta ilta'}</ThemedText>
+            <ThemedText type="defaultSemiBold">{busy ? 'Working…' : 'End evening'}</ThemedText>
           </Pressable>
         )}
 
@@ -236,7 +236,7 @@ export default function EveningScreen() {
             disabled={busy}
             style={({ pressed }) => [styles.deleteButton, { opacity: pressed || busy ? 0.7 : 1 }]}>
             <ThemedText style={styles.deleteButtonText}>
-              {busy ? 'Poistetaan…' : 'Poista historiasta'}
+              {busy ? 'Deleting…' : 'Remove from history'}
             </ThemedText>
           </Pressable>
         )}

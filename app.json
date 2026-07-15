@@ -45,7 +45,7 @@
       [
         "expo-image-picker",
         {
-          "cameraPermission": "Bbeer tarvitsee kameran, jotta voit ottaa kuvan illan kaljasta."
+          "cameraPermission": "Bbeer needs camera access so you can take a photo of your beer."
         }
       ],
       "expo-notifications"

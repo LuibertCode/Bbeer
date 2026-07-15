@@ -11,7 +11,7 @@ import { getErrorMessage } from '@/lib/format';
 const DANGER_COLOR = '#C0392B';
 
 function formatDate(timestamp: number) {
-  return new Date(timestamp).toLocaleDateString('fi-FI', {
+  return new Date(timestamp).toLocaleDateString('en-US', {
     day: 'numeric',
     month: 'numeric',
     year: 'numeric',
@@ -27,16 +27,16 @@ export function EveningHistoryRow({ evening }: { evening: Evening }) {
   const tintSoft = useThemeColor({}, 'tintSoft');
 
   const handleDelete = () => {
-    Alert.alert('Poista ilta', `Poistetaanko "${evening.name}" pysyvästi historiasta?`, [
-      { text: 'Peruuta', style: 'cancel' },
+    Alert.alert('Delete evening', `Permanently delete "${evening.name}" from your history?`, [
+      { text: 'Cancel', style: 'cancel' },
       {
-        text: 'Poista',
+        text: 'Delete',
         style: 'destructive',
         onPress: async () => {
           try {
             await deleteEvening(evening.id);
           } catch (error) {
-            Alert.alert('Poisto epäonnistui', getErrorMessage(error));
+            Alert.alert('Delete failed', getErrorMessage(error));
           }
         },
       },

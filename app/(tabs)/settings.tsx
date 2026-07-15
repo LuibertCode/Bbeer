@@ -30,13 +30,13 @@ import { getErrorMessage } from '@/lib/format';
 const FEEDBACK_EMAIL = 'luuhieta@gmail.com';
 
 async function handleFeedbackPress() {
-  const url = `mailto:${FEEDBACK_EMAIL}?subject=${encodeURIComponent('Bbeer-palaute')}`;
+  const url = `mailto:${FEEDBACK_EMAIL}?subject=${encodeURIComponent('Bbeer feedback')}`;
   try {
     const supported = await Linking.canOpenURL(url);
-    if (!supported) throw new Error('Sähköpostisovellusta ei löytynyt.');
+    if (!supported) throw new Error('No email app found.');
     await Linking.openURL(url);
   } catch (error) {
-    Alert.alert('Sähköpostin avaus epäonnistui', getErrorMessage(error));
+    Alert.alert('Failed to open email', getErrorMessage(error));
   }
 }
 
@@ -134,7 +134,7 @@ export default function SettingsScreen() {
       await updateUsername(usernameDraft.trim());
       setEditVisible(false);
     } catch (error) {
-      Alert.alert('Tallennus epäonnistui', getErrorMessage(error));
+      Alert.alert('Save failed', getErrorMessage(error));
     } finally {
       setSaving(false);
     }
@@ -145,7 +145,7 @@ export default function SettingsScreen() {
     try {
       await setNotificationsEnabled(value);
     } catch (error) {
-      Alert.alert('Ilmoitusten muutos epäonnistui', getErrorMessage(error));
+      Alert.alert('Failed to change notifications', getErrorMessage(error));
     } finally {
       setNotifSaving(false);
     }
@@ -156,7 +156,7 @@ export default function SettingsScreen() {
     try {
       await setNotifyFriendEvenings(value);
     } catch (error) {
-      Alert.alert('Asetuksen tallennus epäonnistui', getErrorMessage(error));
+      Alert.alert('Failed to save setting', getErrorMessage(error));
     } finally {
       setNotifSaving(false);
     }
@@ -164,12 +164,12 @@ export default function SettingsScreen() {
 
   const handleDeleteAccount = () => {
     Alert.alert(
-      'Poista tili',
-      'Tämä poistaa tilisi ja kaiken datasi (profiili, kaverit, illat, kaljamerkinnät) pysyvästi. Tätä ei voi perua.',
+      'Delete account',
+      'This will permanently delete your account and all your data (profile, friends, evenings, beer entries). This cannot be undone.',
       [
-        { text: 'Peruuta', style: 'cancel' },
+        { text: 'Cancel', style: 'cancel' },
         {
-          text: 'Poista tili',
+          text: 'Delete account',
           style: 'destructive',
           onPress: async () => {
             setDeletingAccount(true);
@@ -177,7 +177,7 @@ export default function SettingsScreen() {
               await deleteAccount();
               await signOut();
             } catch (error) {
-              Alert.alert('Tilin poisto epäonnistui', getErrorMessage(error));
+              Alert.alert('Failed to delete account', getErrorMessage(error));
               setDeletingAccount(false);
             }
           },
@@ -191,11 +191,11 @@ export default function SettingsScreen() {
       <ScrollView style={styles.container} contentContainerStyle={styles.contentContainer}>
         <ThemedText type="title">Settings</ThemedText>
 
-        <SettingsSection title="Ilmoitukset">
+        <SettingsSection title="Notifications">
           <Row
             icon="bell.fill"
-            label="Ilmoitukset"
-            description="Puhelimen ilmoitukset päälle/pois"
+            label="Notifications"
+            description="Turn phone notifications on/off"
             control={
               <Switch
                 value={notificationsEnabled}
@@ -206,8 +206,8 @@ export default function SettingsScreen() {
           />
           <Row
             icon="person.2.fill"
-            label="Kaveri aloittaa illan"
-            description="Ilmoitus kun kaveri aloittaa illan"
+            label="Friend starts an evening"
+            description="Notify me when a friend starts an evening"
             control={
               <Switch
                 value={notificationsEnabled && notifyFriendEvenings}
@@ -219,48 +219,48 @@ export default function SettingsScreen() {
           />
         </SettingsSection>
 
-        <SettingsSection title="Ulkoasu">
+        <SettingsSection title="Appearance">
           <Row
             icon="moon.fill"
-            label="Pakota tumma tila"
-            description="Ohita järjestelmän asetus"
+            label="Force dark mode"
+            description="Override the system setting"
             control={<Switch value={forceDarkMode} onValueChange={setForceDarkMode} />}
             last
           />
         </SettingsSection>
 
-        <SettingsSection title="Tili">
+        <SettingsSection title="Account">
           <Row
             icon="person.crop.circle.fill"
-            label="Muokkaa profiilia"
+            label="Edit profile"
             description={profile ? `@${profile.username} · ${session?.user.email}` : session?.user.email}
             control={<IconSymbol name="chevron.right" size={18} color={textSecondary} />}
             onPress={openEdit}
           />
           <Row
             icon="lock.fill"
-            label="Yksityisyys"
+            label="Privacy"
             control={<IconSymbol name="chevron.right" size={18} color={textSecondary} />}
             onPress={() => router.push('/privacy')}
           />
-          <Row icon="rectangle.portrait.and.arrow.right" label="Kirjaudu ulos" onPress={signOut} />
+          <Row icon="rectangle.portrait.and.arrow.right" label="Sign out" onPress={signOut} />
           <Row
             icon="trash.fill"
-            label="Poista tili"
-            description={deletingAccount ? 'Poistetaan…' : undefined}
+            label="Delete account"
+            description={deletingAccount ? 'Deleting…' : undefined}
             onPress={deletingAccount ? undefined : handleDeleteAccount}
             last
           />
         </SettingsSection>
 
-        <SettingsSection title="Tuki">
+        <SettingsSection title="Support">
           <Row
             icon="questionmark.circle.fill"
-            label="Anna palautetta"
+            label="Send feedback"
             control={<IconSymbol name="chevron.right" size={18} color={textSecondary} />}
             onPress={handleFeedbackPress}
           />
-          <Row icon="info.circle.fill" label="Tietoa sovelluksesta" description={`Versio ${version}`} last />
+          <Row icon="info.circle.fill" label="About this app" description={`Version ${version}`} last />
         </SettingsSection>
       </ScrollView>
 
@@ -269,11 +269,11 @@ export default function SettingsScreen() {
           style={styles.modalOverlay}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <ThemedView style={styles.modalCard} lightColor={cardColor} darkColor={cardColor}>
-            <ThemedText type="subtitle">Muokkaa profiilia</ThemedText>
-            <ThemedText style={styles.modalLabel}>Käyttäjänimi</ThemedText>
+            <ThemedText type="subtitle">Edit profile</ThemedText>
+            <ThemedText style={styles.modalLabel}>Username</ThemedText>
             <TextInput
               style={[styles.modalInput, { color: textColor }]}
-              placeholder="esim. luukas123"
+              placeholder="e.g. johndoe123"
               placeholderTextColor="#8888"
               autoCapitalize="none"
               autoCorrect={false}
@@ -285,7 +285,7 @@ export default function SettingsScreen() {
                 style={[styles.modalCancelButton, saving && styles.buttonDisabled]}
                 onPress={closeEdit}
                 disabled={saving}>
-                <ThemedText>Peruuta</ThemedText>
+                <ThemedText>Cancel</ThemedText>
               </Pressable>
               <Pressable
                 style={[styles.modalSaveButton, saving && styles.buttonDisabled]}
@@ -294,7 +294,7 @@ export default function SettingsScreen() {
                 {saving ? (
                   <ActivityIndicator color="#fff" />
                 ) : (
-                  <ThemedText style={styles.modalSaveButtonText}>Tallenna</ThemedText>
+                  <ThemedText style={styles.modalSaveButtonText}>Save</ThemedText>
                 )}
               </Pressable>
             </View>

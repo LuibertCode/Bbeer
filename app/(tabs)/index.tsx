@@ -77,12 +77,12 @@ function EveningBanner({
   const handleEnd = () => {
     if (!activeEvening) return;
     Alert.alert(
-      'Lopeta ilta',
-      'Haluatko tallentaa illan historiaan vai poistaa sen kokonaan? Historiaan tallennettuna kuvat näkyvät jatkossakin vain illan omassa feedissä; poistettuna ne siirtyvät takaisin jokaisen normaaliin feediin.',
+      'End evening',
+      "Save the evening to your history, or delete it entirely? Saved, the photos stay visible in the evening's own feed; deleted, they move back into everyone's normal feed.",
       [
-        { text: 'Peruuta', style: 'cancel' },
+        { text: 'Cancel', style: 'cancel' },
         {
-          text: 'Poista',
+          text: 'Delete',
           style: 'destructive',
           onPress: async () => {
             setEnding(true);
@@ -90,20 +90,20 @@ function EveningBanner({
               await deleteEvening(activeEvening.id);
               await refreshFeed();
             } catch (error) {
-              Alert.alert('Illan poisto epäonnistui', getErrorMessage(error));
+              Alert.alert('Failed to delete evening', getErrorMessage(error));
             } finally {
               setEnding(false);
             }
           },
         },
         {
-          text: 'Tallenna historiaan',
+          text: 'Save to history',
           onPress: async () => {
             setEnding(true);
             try {
               await endEvening();
             } catch (error) {
-              Alert.alert('Illan lopetus epäonnistui', getErrorMessage(error));
+              Alert.alert('Failed to end evening', getErrorMessage(error));
             } finally {
               setEnding(false);
             }
@@ -123,7 +123,7 @@ function EveningBanner({
             { backgroundColor: tint, opacity: pressed ? 0.88 : 1 },
           ]}>
           <IconSymbol name="flame.fill" size={16} color="#fff" />
-          <ThemedText style={styles.eveningActionButtonText}>Aloita ilta</ThemedText>
+          <ThemedText style={styles.eveningActionButtonText}>Start evening</ThemedText>
         </Pressable>
         <Pressable
           onPress={onJoinPress}
@@ -131,7 +131,7 @@ function EveningBanner({
             styles.eveningActionButtonOutline,
             { borderColor, opacity: pressed ? 0.7 : 1 },
           ]}>
-          <ThemedText type="defaultSemiBold">Liity koodilla</ThemedText>
+          <ThemedText type="defaultSemiBold">Join with code</ThemedText>
         </Pressable>
       </View>
     );
@@ -143,12 +143,12 @@ function EveningBanner({
         <ThemedText type="defaultSemiBold">🍻 {activeEvening.name}</ThemedText>
         {isHost && (
           <View style={[styles.eveningHostBadge, { backgroundColor: tintSoft }]}>
-            <ThemedText style={[styles.eveningHostBadgeText, { color: tint }]}>Isäntä</ThemedText>
+            <ThemedText style={[styles.eveningHostBadgeText, { color: tint }]}>Host</ThemedText>
           </View>
         )}
       </View>
       <ThemedText style={styles.eveningCode}>
-        {formatDate(activeEvening.createdAt)} · Koodi: {activeEvening.joinCode}
+        {formatDate(activeEvening.createdAt)} · Code: {activeEvening.joinCode}
       </ThemedText>
       <View style={styles.eveningButtonRow}>
         <Pressable
@@ -157,7 +157,7 @@ function EveningBanner({
             styles.eveningActionButton,
             { backgroundColor: tint, opacity: pressed ? 0.88 : 1 },
           ]}>
-          <ThemedText style={styles.eveningActionButtonText}>Avaa illan feed</ThemedText>
+          <ThemedText style={styles.eveningActionButtonText}>Open evening feed</ThemedText>
         </Pressable>
         {isHost && (
           <Pressable
@@ -167,7 +167,7 @@ function EveningBanner({
               styles.eveningActionButtonOutline,
               { borderColor, opacity: pressed || ending ? 0.7 : 1 },
             ]}>
-            <ThemedText type="defaultSemiBold">{ending ? 'Lopetetaan…' : 'Lopeta ilta'}</ThemedText>
+            <ThemedText type="defaultSemiBold">{ending ? 'Ending…' : 'End evening'}</ThemedText>
           </Pressable>
         )}
       </View>
@@ -203,7 +203,7 @@ export default function FeedScreen() {
       setStartModalVisible(false);
       setEveningName('');
     } catch (error) {
-      Alert.alert('Illan aloitus epäonnistui', getErrorMessage(error));
+      Alert.alert('Failed to start evening', getErrorMessage(error));
     } finally {
       setEveningSaving(false);
     }
@@ -223,7 +223,7 @@ export default function FeedScreen() {
       setJoinModalVisible(false);
       setJoinCode('');
     } catch (error) {
-      Alert.alert('Iltaan liittyminen epäonnistui', getErrorMessage(error));
+      Alert.alert('Failed to join evening', getErrorMessage(error));
     } finally {
       setEveningSaving(false);
     }
@@ -260,7 +260,7 @@ export default function FeedScreen() {
                 {todayCount}
               </ThemedText>
               <ThemedText type="eyebrow" style={styles.todayStatLabel}>
-                kaljaa tänään
+                beers today
               </ThemedText>
             </View>
 
@@ -272,7 +272,7 @@ export default function FeedScreen() {
             {pastEvenings.length > 0 && (
               <View style={styles.eveningHistorySection}>
                 <ThemedText type="eyebrow" style={styles.feedTitle}>
-                  Illat
+                  Evenings
                 </ThemedText>
                 {pastEvenings.map((evening) => (
                   <EveningHistoryRow key={evening.id} evening={evening} />
@@ -293,7 +293,7 @@ export default function FeedScreen() {
               <>
                 <ThemedText style={styles.emptyEmoji}>🍺</ThemedText>
                 <ThemedText style={styles.emptyText}>
-                  Ei vielä kaljoja merkattuna. Paina yllä olevaa nappia ja ota kuva aloittaaksesi!
+                  No beers logged yet. Tap the button above and take a photo to get started!
                 </ThemedText>
               </>
             )}
@@ -320,10 +320,10 @@ export default function FeedScreen() {
           style={styles.modalOverlay}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <ThemedView style={[styles.modalCard, Shadow]} lightColor={cardColor} darkColor={cardColor}>
-            <ThemedText type="subtitle">Aloita ilta</ThemedText>
+            <ThemedText type="subtitle">Start evening</ThemedText>
             <TextInput
               style={[styles.captionInput, { color: textColor }]}
-              placeholder="Esim. Perjantain pubikierros"
+              placeholder="e.g. Friday pub crawl"
               placeholderTextColor="#8888"
               value={eveningName}
               onChangeText={setEveningName}
@@ -333,7 +333,7 @@ export default function FeedScreen() {
                 style={[styles.modalCancelButton, eveningSaving && styles.buttonDisabled]}
                 onPress={handleCloseStartModal}
                 disabled={eveningSaving}>
-                <ThemedText>Peruuta</ThemedText>
+                <ThemedText>Cancel</ThemedText>
               </Pressable>
               <Pressable
                 style={[styles.modalSaveButton, eveningSaving && styles.buttonDisabled]}
@@ -342,7 +342,7 @@ export default function FeedScreen() {
                 {eveningSaving ? (
                   <ActivityIndicator color="#fff" />
                 ) : (
-                  <ThemedText style={styles.modalSaveButtonText}>Aloita</ThemedText>
+                  <ThemedText style={styles.modalSaveButtonText}>Start</ThemedText>
                 )}
               </Pressable>
             </View>
@@ -359,10 +359,10 @@ export default function FeedScreen() {
           style={styles.modalOverlay}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <ThemedView style={[styles.modalCard, Shadow]} lightColor={cardColor} darkColor={cardColor}>
-            <ThemedText type="subtitle">Liity iltaan</ThemedText>
+            <ThemedText type="subtitle">Join evening</ThemedText>
             <TextInput
               style={[styles.captionInput, { color: textColor }]}
-              placeholder="Syötä koodi"
+              placeholder="Enter code"
               placeholderTextColor="#8888"
               autoCapitalize="characters"
               value={joinCode}
@@ -373,7 +373,7 @@ export default function FeedScreen() {
                 style={[styles.modalCancelButton, eveningSaving && styles.buttonDisabled]}
                 onPress={handleCloseJoinModal}
                 disabled={eveningSaving}>
-                <ThemedText>Peruuta</ThemedText>
+                <ThemedText>Cancel</ThemedText>
               </Pressable>
               <Pressable
                 style={[styles.modalSaveButton, eveningSaving && styles.buttonDisabled]}
@@ -382,7 +382,7 @@ export default function FeedScreen() {
                 {eveningSaving ? (
                   <ActivityIndicator color="#fff" />
                 ) : (
-                  <ThemedText style={styles.modalSaveButtonText}>Liity</ThemedText>
+                  <ThemedText style={styles.modalSaveButtonText}>Join</ThemedText>
                 )}
               </Pressable>
             </View>

@@ -91,7 +91,7 @@ export default function FriendProfileScreen() {
   if (!id || !username) {
     return (
       <ThemedView style={styles.emptyContainer}>
-        <ThemedText style={styles.emptyText}>Profiilia ei löytynyt.</ThemedText>
+        <ThemedText style={styles.emptyText}>Profile not found.</ThemedText>
       </ThemedView>
     );
   }
@@ -115,39 +115,39 @@ export default function FriendProfileScreen() {
             <ThemedText type="title" style={styles.statCardValue}>
               {totalCount}
             </ThemedText>
-            <ThemedText type="eyebrow">Yhteensä</ThemedText>
+            <ThemedText type="eyebrow">Total</ThemedText>
           </ThemedView>
           <ThemedView style={[styles.statCard, { backgroundColor: cardColor, borderColor }]} elevated>
             <StatBadgeIcon name="chart.bar.fill" color={tint} soft={tintSoft} />
             <ThemedText type="title" style={styles.statCardValue}>
               {weekCount}
             </ThemedText>
-            <ThemedText type="eyebrow">Tällä viikolla</ThemedText>
+            <ThemedText type="eyebrow">This week</ThemedText>
           </ThemedView>
           <ThemedView style={[styles.statCard, { backgroundColor: cardColor, borderColor }]} elevated>
             <StatBadgeIcon name="flame.fill" color={tint} soft={tintSoft} />
             <ThemedText type="title" style={styles.statCardValue}>
               {streak}
             </ThemedText>
-            <ThemedText type="eyebrow">Putki (pv)</ThemedText>
+            <ThemedText type="eyebrow">Streak (days)</ThemedText>
           </ThemedView>
           <ThemedView style={[styles.statCard, { backgroundColor: cardColor, borderColor }]} elevated>
             <StatBadgeIcon name="chevron.left.forwardslash.chevron.right" color={tint} soft={tintSoft} />
             <ThemedText type="title" style={styles.statCardValue}>
               {average}
             </ThemedText>
-            <ThemedText type="eyebrow">Ka. / päivä</ThemedText>
+            <ThemedText type="eyebrow">Avg. / day</ThemedText>
           </ThemedView>
         </View>
 
         <ThemedText type="subtitle" style={styles.historyTitle}>
-          Päivitykset
+          Entries
         </ThemedText>
 
         {entries.length === 0 ? (
           <ThemedView style={styles.emptyState}>
             <ThemedText style={styles.emptyEmoji}>🍺</ThemedText>
-            <ThemedText style={styles.emptyText}>Ei vielä kaljoja merkattuna.</ThemedText>
+            <ThemedText style={styles.emptyText}>No beers logged yet.</ThemedText>
           </ThemedView>
         ) : (
           entries.map((entry) => (
