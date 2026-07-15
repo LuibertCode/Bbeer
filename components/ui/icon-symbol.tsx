@@ -36,6 +36,7 @@ const MAPPING = {
   'rectangle.portrait.and.arrow.right': 'logout',
   'pencil': 'edit',
   'trash.fill': 'delete',
+  'hand.raised.fill': 'block',
 } as IconMapping;
 
 /**

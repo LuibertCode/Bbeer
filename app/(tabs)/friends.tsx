@@ -34,6 +34,7 @@ export default function FriendsScreen() {
     acceptRequest,
     declineRequest,
     removeFriend,
+    blockUser,
   } = useFriends();
   const tint = useThemeColor({}, 'tint');
   const textColor = useThemeColor({}, 'text');
@@ -91,6 +92,21 @@ export default function FriendsScreen() {
         onPress: () => withPending(person.id, () => removeFriend(person.id)),
       },
     ]);
+  };
+
+  const handleBlockUser = (person: Person) => {
+    Alert.alert(
+      'Estä käyttäjä',
+      `Haluatko varmasti estää käyttäjän @${person.username}? Kaveruus poistuu, eikä hän voi enää löytää sinua haussa tai lähettää pyyntöjä. Voit poistaa eston myöhemmin Asetukset -> Yksityisyys.`,
+      [
+        { text: 'Peruuta', style: 'cancel' },
+        {
+          text: 'Estä',
+          style: 'destructive',
+          onPress: () => withPending(person.id, () => blockUser(person.id)),
+        },
+      ]
+    );
   };
 
   const friendIds = new Set(friends.map((f) => f.id));
@@ -202,6 +218,16 @@ export default function FriendsScreen() {
                       ]}>
                       <IconSymbol name="xmark" size={16} color="#D64545" />
                     </Pressable>
+                    <Pressable
+                      onPress={() => handleBlockUser(person)}
+                      disabled={pendingIds.includes(person.id)}
+                      hitSlop={8}
+                      style={({ pressed }) => [
+                        styles.iconButton,
+                        { backgroundColor: '#D6454522', opacity: pressed ? 0.7 : 1 },
+                      ]}>
+                      <IconSymbol name="hand.raised.fill" size={16} color="#D64545" />
+                    </Pressable>
                   </View>
                 </ThemedView>
               ))}
@@ -228,16 +254,28 @@ export default function FriendsScreen() {
                   <View style={styles.rowText}>
                     <ThemedText type="defaultSemiBold">{person.username}</ThemedText>
                   </View>
-                  <Pressable
-                    onPress={() => handleRemoveFriend(person)}
-                    disabled={pendingIds.includes(person.id)}
-                    hitSlop={8}
-                    style={({ pressed }) => [
-                      styles.iconButton,
-                      { backgroundColor: '#D6454522', opacity: pressed ? 0.7 : 1 },
-                    ]}>
-                    <IconSymbol name="trash.fill" size={16} color="#D64545" />
-                  </Pressable>
+                  <View style={styles.requestActions}>
+                    <Pressable
+                      onPress={() => handleRemoveFriend(person)}
+                      disabled={pendingIds.includes(person.id)}
+                      hitSlop={8}
+                      style={({ pressed }) => [
+                        styles.iconButton,
+                        { backgroundColor: '#D6454522', opacity: pressed ? 0.7 : 1 },
+                      ]}>
+                      <IconSymbol name="trash.fill" size={16} color="#D64545" />
+                    </Pressable>
+                    <Pressable
+                      onPress={() => handleBlockUser(person)}
+                      disabled={pendingIds.includes(person.id)}
+                      hitSlop={8}
+                      style={({ pressed }) => [
+                        styles.iconButton,
+                        { backgroundColor: '#D6454522', opacity: pressed ? 0.7 : 1 },
+                      ]}>
+                      <IconSymbol name="hand.raised.fill" size={16} color="#D64545" />
+                    </Pressable>
+                  </View>
                 </ThemedView>
               ))}
             </View>

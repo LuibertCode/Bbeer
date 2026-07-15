@@ -12,6 +12,7 @@ type FriendsContextValue = {
   friends: Person[];
   incomingRequests: Person[];
   outgoingRequestIds: string[];
+  blockedUsers: Person[];
   loading: boolean;
   refresh: () => Promise<void>;
   searchProfiles: (query: string) => Promise<Person[]>;
@@ -19,6 +20,8 @@ type FriendsContextValue = {
   acceptRequest: (requesterId: string) => Promise<void>;
   declineRequest: (requesterId: string) => Promise<void>;
   removeFriend: (friendId: string) => Promise<void>;
+  blockUser: (targetId: string) => Promise<void>;
+  unblockUser: (targetId: string) => Promise<void>;
 };
 
 const FriendsContext = createContext<FriendsContextValue | undefined>(undefined);
@@ -37,6 +40,7 @@ export function FriendsProvider({ children }: PropsWithChildren) {
   const [friends, setFriends] = useState<Person[]>([]);
   const [incomingRequests, setIncomingRequests] = useState<Person[]>([]);
   const [outgoingRequestIds, setOutgoingRequestIds] = useState<string[]>([]);
+  const [blockedUsers, setBlockedUsers] = useState<Person[]>([]);
   const [loading, setLoading] = useState(true);
 
   const refresh = useCallback(async () => {
@@ -62,27 +66,35 @@ export function FriendsProvider({ children }: PropsWithChildren) {
     setOutgoingRequestIds(outgoingIds);
   }, [userId]);
 
+  const refreshBlocked = useCallback(async () => {
+    const { data, error } = await supabase.from('blocks').select('blocked_id').eq('blocker_id', userId);
+    if (error) throw error;
+
+    const ids = (data ?? []).map((row) => row.blocked_id);
+    const usernames = await profilesById(ids);
+    setBlockedUsers(ids.map((id) => ({ id, username: usernames.get(id) ?? '?' })));
+  }, [userId]);
+
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
-    refresh().finally(() => {
+    Promise.all([refresh(), refreshBlocked()]).finally(() => {
       if (!cancelled) setLoading(false);
     });
     return () => {
       cancelled = true;
     };
-  }, [refresh]);
+  }, [refresh, refreshBlocked]);
 
+  // Delegates the visibility rules (discoverable, blocked-either-direction)
+  // to search_profiles() since those depend on the "blocks" table, which
+  // this client can't see the far side of -- its own RLS only allows
+  // reading blocks the caller created themself.
   const searchProfiles = async (query: string): Promise<Person[]> => {
     const q = query.trim();
     if (!q) return [];
 
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('id, username')
-      .ilike('username', `%${q}%`)
-      .neq('id', userId)
-      .limit(20);
+    const { data, error } = await supabase.rpc('search_profiles', { p_query: q });
     if (error) throw error;
 
     return data ?? [];
@@ -131,12 +143,36 @@ export function FriendsProvider({ children }: PropsWithChildren) {
     await refresh();
   };
 
+  // Also tears down any existing friendship (either direction, whatever its
+  // status) so a block can't be routed around by an already-accepted or
+  // still-pending row left in place.
+  const blockUser = async (targetId: string) => {
+    const { error: friendshipError } = await supabase
+      .from('friendships')
+      .delete()
+      .or(`and(user_id.eq.${userId},friend_id.eq.${targetId}),and(user_id.eq.${targetId},friend_id.eq.${userId})`);
+    if (friendshipError) throw friendshipError;
+
+    const { error } = await supabase.from('blocks').insert({ blocker_id: userId, blocked_id: targetId });
+    if (error) throw error;
+
+    await Promise.all([refresh(), refreshBlocked()]);
+  };
+
+  const unblockUser = async (targetId: string) => {
+    const { error } = await supabase.from('blocks').delete().eq('blocker_id', userId).eq('blocked_id', targetId);
+    if (error) throw error;
+
+    await refreshBlocked();
+  };
+
   return (
     <FriendsContext.Provider
       value={{
         friends,
         incomingRequests,
         outgoingRequestIds,
+        blockedUsers,
         loading,
         refresh,
         searchProfiles,
@@ -144,6 +180,8 @@ export function FriendsProvider({ children }: PropsWithChildren) {
         acceptRequest,
         declineRequest,
         removeFriend,
+        blockUser,
+        unblockUser,
       }}>
       {children}
     </FriendsContext.Provider>

@@ -46,6 +46,7 @@ function ProfileGate() {
             <Stack.Screen name="modal" options={{ presentation: 'modal', title: 'Modal' }} />
             <Stack.Screen name="evening" options={{ title: 'Illan feed' }} />
             <Stack.Screen name="friend" options={{ title: 'Profiili' }} />
+            <Stack.Screen name="privacy" options={{ title: 'Yksityisyys' }} />
           </Stack>
         </BeerProvider>
       </EveningProvider>

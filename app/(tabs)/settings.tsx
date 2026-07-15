@@ -1,4 +1,5 @@
 import { version } from 'expo/package.json';
+import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
@@ -100,7 +101,7 @@ function Row({
 
 export default function SettingsScreen() {
   const { session, signOut } = useAuth();
-  const { profile, updateUsername } = useProfile();
+  const { profile, updateUsername, deleteAccount } = useProfile();
   const { forceDarkMode, setForceDarkMode } = useThemePreference();
   const {
     notificationsEnabled,
@@ -109,10 +110,10 @@ export default function SettingsScreen() {
     setNotifyFriendEvenings,
   } = useNotificationPrefs();
   const [notifSaving, setNotifSaving] = useState(false);
-  const [metricUnits, setMetricUnits] = useState(true);
   const [editVisible, setEditVisible] = useState(false);
   const [usernameDraft, setUsernameDraft] = useState('');
   const [saving, setSaving] = useState(false);
+  const [deletingAccount, setDeletingAccount] = useState(false);
   const textSecondary = useThemeColor({ light: '#687076', dark: '#9BA1A6' }, 'text');
   const textColor = useThemeColor({}, 'text');
   const cardColor = useThemeColor({}, 'card');
@@ -161,6 +162,30 @@ export default function SettingsScreen() {
     }
   };
 
+  const handleDeleteAccount = () => {
+    Alert.alert(
+      'Poista tili',
+      'Tämä poistaa tilisi ja kaiken datasi (profiili, kaverit, illat, kaljamerkinnät) pysyvästi. Tätä ei voi perua.',
+      [
+        { text: 'Peruuta', style: 'cancel' },
+        {
+          text: 'Poista tili',
+          style: 'destructive',
+          onPress: async () => {
+            setDeletingAccount(true);
+            try {
+              await deleteAccount();
+              await signOut();
+            } catch (error) {
+              Alert.alert('Tilin poisto epäonnistui', getErrorMessage(error));
+              setDeletingAccount(false);
+            }
+          },
+        },
+      ]
+    );
+  };
+
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
       <ScrollView style={styles.container} contentContainerStyle={styles.contentContainer}>
@@ -204,16 +229,6 @@ export default function SettingsScreen() {
           />
         </SettingsSection>
 
-        <SettingsSection title="Yksiköt">
-          <Row
-            icon="ruler.fill"
-            label="Mittayksiköt"
-            description={metricUnits ? 'Senttilitrat (cl)' : 'Unssit (oz)'}
-            control={<Switch value={metricUnits} onValueChange={setMetricUnits} />}
-            last
-          />
-        </SettingsSection>
-
         <SettingsSection title="Tili">
           <Row
             icon="person.crop.circle.fill"
@@ -226,9 +241,16 @@ export default function SettingsScreen() {
             icon="lock.fill"
             label="Yksityisyys"
             control={<IconSymbol name="chevron.right" size={18} color={textSecondary} />}
-            onPress={() => {}}
+            onPress={() => router.push('/privacy')}
           />
-          <Row icon="rectangle.portrait.and.arrow.right" label="Kirjaudu ulos" onPress={signOut} last />
+          <Row icon="rectangle.portrait.and.arrow.right" label="Kirjaudu ulos" onPress={signOut} />
+          <Row
+            icon="trash.fill"
+            label="Poista tili"
+            description={deletingAccount ? 'Poistetaan…' : undefined}
+            onPress={deletingAccount ? undefined : handleDeleteAccount}
+            last
+          />
         </SettingsSection>
 
         <SettingsSection title="Tuki">

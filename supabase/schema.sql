@@ -12,6 +12,10 @@ create table if not exists public.profiles (
 -- of a plain unique constraint on the column.
 create unique index if not exists profiles_username_lower_idx on public.profiles (lower(username));
 
+-- Opt-out of showing up in friend search (see search_profiles() below).
+-- Doesn't affect an existing friend's ability to see the profile elsewhere.
+alter table public.profiles add column if not exists discoverable boolean not null default true;
+
 create table if not exists public.friendships (
   user_id uuid not null references auth.users (id) on delete cascade,
   friend_id uuid not null references auth.users (id) on delete cascade,
@@ -19,6 +23,22 @@ create table if not exists public.friendships (
   created_at timestamptz not null default now(),
   primary key (user_id, friend_id),
   check (user_id <> friend_id)
+);
+
+-- Lets a user block another. Blocking hides that person from friend search
+-- in both directions (see search_profiles() below) and prevents new friend
+-- requests between them (see the friendships insert policy below). An
+-- existing friendship is removed client-side at the moment a block is
+-- created -- see blockUser() in friends-context.tsx -- since RLS alone
+-- can't do both writes atomically without yet another security-definer
+-- function, and this table's own policies keep each side able to do it as
+-- themself anyway.
+create table if not exists public.blocks (
+  blocker_id uuid not null references auth.users (id) on delete cascade,
+  blocked_id uuid not null references auth.users (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (blocker_id, blocked_id),
+  check (blocker_id <> blocked_id)
 );
 
 create table if not exists public.evenings (
@@ -55,6 +75,7 @@ create index if not exists beers_evening_id_idx on public.beers (evening_id);
 
 alter table public.profiles enable row level security;
 alter table public.friendships enable row level security;
+alter table public.blocks enable row level security;
 alter table public.evenings enable row level security;
 alter table public.evening_participants enable row level security;
 alter table public.beers enable row level security;
@@ -64,6 +85,7 @@ alter table public.beers enable row level security;
 -- "permission denied for table X" regardless of the policies.
 grant select, insert, update on public.profiles to authenticated;
 grant select, insert, delete on public.friendships to authenticated;
+grant select, insert, delete on public.blocks to authenticated;
 grant select, insert, update, delete on public.evenings to authenticated;
 grant select, insert, delete on public.evening_participants to authenticated;
 grant select, insert, update, delete on public.beers to authenticated;
@@ -99,11 +121,21 @@ create policy "Users can view their friendships"
 
 -- Only lets a caller create a *pending* row naming themself as the
 -- requester; accepting (which produces an 'accepted' row) always goes
--- through accept_friend_request() instead, see below.
+-- through accept_friend_request() instead, see below. Also blocks the
+-- insert if either side has blocked the other, so a block can't be routed
+-- around by just sending a fresh request.
 drop policy if exists "Users can send friend requests" on public.friendships;
 create policy "Users can send friend requests"
   on public.friendships for insert
-  with check (auth.uid() = user_id and status = 'pending');
+  with check (
+    auth.uid() = user_id
+    and status = 'pending'
+    and not exists (
+      select 1 from public.blocks b
+      where (b.blocker_id = auth.uid() and b.blocked_id = friend_id)
+         or (b.blocker_id = friend_id and b.blocked_id = auth.uid())
+    )
+  );
 
 -- Covers declining an incoming request and unfriending (each side deletes
 -- their own row of the pair; a full unfriend is two deletes client-side).
@@ -111,6 +143,24 @@ drop policy if exists "Users can remove their friendships" on public.friendships
 create policy "Users can remove their friendships"
   on public.friendships for delete
   using (auth.uid() = user_id or auth.uid() = friend_id);
+
+-- Deliberately no policy lets anyone see who has blocked *them* -- only a
+-- blocker's own outgoing list is visible, so someone can't probe whether a
+-- specific person blocked them by trying to select that row.
+drop policy if exists "Users can view their own blocks" on public.blocks;
+create policy "Users can view their own blocks"
+  on public.blocks for select
+  using (auth.uid() = blocker_id);
+
+drop policy if exists "Users can block others" on public.blocks;
+create policy "Users can block others"
+  on public.blocks for insert
+  with check (auth.uid() = blocker_id);
+
+drop policy if exists "Users can unblock others" on public.blocks;
+create policy "Users can unblock others"
+  on public.blocks for delete
+  using (auth.uid() = blocker_id);
 
 -- Runs with the privileges of its owner so the recipient of a pending
 -- request (who is friend_id, not user_id, on that row) can both flip it to
@@ -137,7 +187,41 @@ begin
 end;
 $$;
 
+-- Postgres grants EXECUTE on a new function to PUBLIC by default, which
+-- would let even signed-out (anon-key) callers invoke this
+-- security-definer function; revoke that before granting it back only to
+-- authenticated. Same pattern repeated for every security-definer function
+-- below.
+revoke all on function public.accept_friend_request(uuid) from public;
 grant execute on function public.accept_friend_request(uuid) to authenticated;
+
+-- Backs the friend-search box. Runs as security definer so it can see
+-- across every row of "blocks" (whose own RLS only lets a user read blocks
+-- *they* created) in order to hide a profile from search when either side
+-- has blocked the other, on top of the plain discoverable/self checks.
+create or replace function public.search_profiles(p_query text)
+returns table(id uuid, username text)
+language sql
+security definer
+set search_path = public
+stable
+as $$
+  select p.id, p.username
+  from public.profiles p
+  where p.username ilike '%' || p_query || '%'
+    and p.id <> auth.uid()
+    and p.discoverable
+    and not exists (
+      select 1 from public.blocks b
+      where (b.blocker_id = auth.uid() and b.blocked_id = p.id)
+         or (b.blocker_id = p.id and b.blocked_id = auth.uid())
+    )
+  order by p.username
+  limit 20;
+$$;
+
+revoke all on function public.search_profiles(text) from public;
+grant execute on function public.search_profiles(text) to authenticated;
 
 -- Evenings are only visible to their host and joined participants. Looking
 -- an evening up *by join code* (before you've joined) has to go through the
@@ -233,6 +317,7 @@ begin
 end;
 $$;
 
+revoke all on function public.join_evening(text) from public;
 grant execute on function public.join_evening(text) to authenticated;
 
 -- A beer is visible to its owner, and additionally to every participant of
@@ -388,3 +473,24 @@ drop trigger if exists on_evening_created on public.evenings;
 create trigger on_evening_created
   after insert on public.evenings
   for each row execute function public.notify_friends_of_new_evening();
+
+-- Lets a signed-in user delete their own account. Runs as security definer
+-- because "authenticated" has no privileges on auth.users; every other
+-- table here (profiles, friendships, blocks, evenings, evening_participants,
+-- beers, push_tokens) cascades off auth.users' id, so this one delete
+-- clears the user's data everywhere except their uploaded beer photos --
+-- storage.objects has no FK to auth.users, so those are orphaned, not
+-- removed.
+create or replace function public.delete_own_account()
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  delete from auth.users where id = auth.uid();
+end;
+$$;
+
+revoke all on function public.delete_own_account() from public;
+grant execute on function public.delete_own_account() to authenticated;

@@ -6,6 +6,7 @@ import { supabase } from '@/lib/supabase';
 export type Profile = {
   id: string;
   username: string;
+  discoverable: boolean;
 };
 
 type ProfileContextValue = {
@@ -13,6 +14,8 @@ type ProfileContextValue = {
   loading: boolean;
   createProfile: (username: string) => Promise<void>;
   updateUsername: (username: string) => Promise<void>;
+  setDiscoverable: (value: boolean) => Promise<void>;
+  deleteAccount: () => Promise<void>;
 };
 
 const ProfileContext = createContext<ProfileContextValue | undefined>(undefined);
@@ -38,7 +41,7 @@ export function ProfileProvider({ children }: PropsWithChildren) {
 
     supabase
       .from('profiles')
-      .select('id, username')
+      .select('id, username, discoverable')
       .eq('id', userId)
       .maybeSingle()
       .then(({ data, error }) => {
@@ -58,7 +61,7 @@ export function ProfileProvider({ children }: PropsWithChildren) {
     const { data, error } = await supabase
       .from('profiles')
       .insert({ id: userId, username })
-      .select('id, username')
+      .select('id, username, discoverable')
       .single();
 
     if (error) {
@@ -76,7 +79,7 @@ export function ProfileProvider({ children }: PropsWithChildren) {
       .from('profiles')
       .update({ username })
       .eq('id', userId)
-      .select('id, username')
+      .select('id, username, discoverable')
       .single();
 
     if (error) {
@@ -87,8 +90,29 @@ export function ProfileProvider({ children }: PropsWithChildren) {
     setProfile(data);
   };
 
+  const setDiscoverable = async (value: boolean) => {
+    const { data, error } = await supabase
+      .from('profiles')
+      .update({ discoverable: value })
+      .eq('id', userId)
+      .select('id, username, discoverable')
+      .single();
+    if (error) throw error;
+
+    setProfile(data);
+  };
+
+  // Deleting auth.users cascades through every other table (see
+  // delete_own_account() in schema.sql); the caller is responsible for
+  // signing out afterwards to clear the now-orphaned local session.
+  const deleteAccount = async () => {
+    const { error } = await supabase.rpc('delete_own_account');
+    if (error) throw error;
+  };
+
   return (
-    <ProfileContext.Provider value={{ profile, loading, createProfile, updateUsername }}>
+    <ProfileContext.Provider
+      value={{ profile, loading, createProfile, updateUsername, setDiscoverable, deleteAccount }}>
       {children}
     </ProfileContext.Provider>
   );
