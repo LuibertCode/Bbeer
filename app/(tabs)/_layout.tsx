@@ -4,11 +4,13 @@ import React from 'react';
 import { HapticTab } from '@/components/haptic-tab';
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import { Colors } from '@/constants/theme';
+import { useFriends } from '@/contexts/friends-context';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
 export default function TabLayout() {
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme ?? 'light'];
+  const { incomingRequests } = useFriends();
 
   return (
     <Tabs
@@ -30,9 +32,9 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
-        name="explore"
+        name="activity"
         options={{
-          title: 'Tilastot',
+          title: 'My Activity',
           tabBarIcon: ({ color }) => <IconSymbol size={28} name="chart.bar.fill" color={color} />,
         }}
       />
@@ -41,6 +43,7 @@ export default function TabLayout() {
         options={{
           title: 'Friends',
           tabBarIcon: ({ color }) => <IconSymbol size={28} name="person.2.fill" color={color} />,
+          tabBarBadge: incomingRequests.length > 0 ? incomingRequests.length : undefined,
         }}
       />
       <Tabs.Screen

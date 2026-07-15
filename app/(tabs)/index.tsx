@@ -1,13 +1,14 @@
 import { Image } from 'expo-image';
-import * as Haptics from 'expo-haptics';
-import * as ImagePicker from 'expo-image-picker';
 import { LinearGradient } from 'expo-linear-gradient';
+import { router } from 'expo-router';
 import { useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
   FlatList,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   StyleSheet,
   TextInput,
@@ -15,102 +16,217 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { EveningHistoryRow } from '@/components/evening-history-row';
+import { ImageViewerModal } from '@/components/image-viewer-modal';
+import { CAPTION_PLACEHOLDER, LogBeerModal, useLogBeerFlow } from '@/components/log-beer-flow';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { AccentGradient, Shadow, SoftShadow } from '@/constants/theme';
-import { type BeerEntry, useBeer } from '@/contexts/beer-context';
+import { IconSymbol } from '@/components/ui/icon-symbol';
+import { AccentGradient, Shadow } from '@/constants/theme';
+import { type FeedEntry, useBeer } from '@/contexts/beer-context';
+import { useEvening } from '@/contexts/evening-context';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useThemeColor } from '@/hooks/use-theme-color';
+import { formatDate, formatDateTime, getErrorMessage } from '@/lib/format';
 
-const CAPTION_PLACEHOLDER = "Let's drink ohrapirtelö";
-
-function getErrorMessage(error: unknown): string {
-  if (error instanceof Error) return error.message;
-  if (error && typeof error === 'object' && 'message' in error && typeof error.message === 'string') {
-    return error.message;
-  }
-  return 'Tuntematon virhe. Yritä hetken kuluttua uudelleen.';
-}
-
-function formatRelativeTime(timestamp: number) {
-  const diffMs = Date.now() - timestamp;
-  const diffMin = Math.floor(diffMs / 60000);
-  if (diffMin < 1) return 'juuri nyt';
-  if (diffMin < 60) return `${diffMin} min sitten`;
-  const diffHours = Math.floor(diffMin / 60);
-  if (diffHours < 24) return `${diffHours} h sitten`;
-  const diffDays = Math.floor(diffHours / 24);
-  return `${diffDays} pv sitten`;
-}
-
-function FeedItem({ entry }: { entry: BeerEntry }) {
+function FeedItem({ entry }: { entry: FeedEntry }) {
   const cardColor = useThemeColor({}, 'card');
   const borderColor = useThemeColor({}, 'border');
+  const [viewingImage, setViewingImage] = useState<string | null>(null);
 
   return (
     <ThemedView
       style={[styles.card, { backgroundColor: cardColor, borderColor }]}
       elevated>
-      <Image source={{ uri: entry.imageUri }} style={styles.cardImage} contentFit="cover" />
+      <View style={styles.cardImageWrap}>
+        <Pressable onPress={() => setViewingImage(entry.imageUri)}>
+          <Image source={{ uri: entry.imageUri }} style={styles.cardImage} contentFit="cover" />
+        </Pressable>
+        <LinearGradient colors={['#000000AA', 'transparent']} style={styles.cardImageScrim} pointerEvents="none" />
+        <Pressable
+          onPress={() => router.push({ pathname: '/friend', params: { id: entry.userId } })}
+          hitSlop={8}
+          style={styles.cardUsernameWrap}>
+          <ThemedText style={styles.cardUsername}>@{entry.username}</ThemedText>
+        </Pressable>
+      </View>
       <View style={styles.cardBody}>
         <ThemedText type="defaultSemiBold">{entry.caption}</ThemedText>
-        <ThemedText style={styles.cardTime}>{formatRelativeTime(entry.timestamp)}</ThemedText>
+        <ThemedText style={styles.cardTime}>{formatDateTime(entry.timestamp)}</ThemedText>
+      </View>
+      <ImageViewerModal imageUri={viewingImage} onClose={() => setViewingImage(null)} />
+    </ThemedView>
+  );
+}
+
+function EveningBanner({
+  onStartPress,
+  onJoinPress,
+}: {
+  onStartPress: () => void;
+  onJoinPress: () => void;
+}) {
+  const { activeEvening, isHost, endEvening, deleteEvening } = useEvening();
+  const { refreshFeed } = useBeer();
+  const cardColor = useThemeColor({}, 'card');
+  const borderColor = useThemeColor({}, 'border');
+  const tint = useThemeColor({}, 'tint');
+  const tintSoft = useThemeColor({}, 'tintSoft');
+  const [ending, setEnding] = useState(false);
+
+  const handleEnd = () => {
+    if (!activeEvening) return;
+    Alert.alert(
+      'Lopeta ilta',
+      'Haluatko tallentaa illan historiaan vai poistaa sen kokonaan? Historiaan tallennettuna kuvat näkyvät jatkossakin vain illan omassa feedissä; poistettuna ne siirtyvät takaisin jokaisen normaaliin feediin.',
+      [
+        { text: 'Peruuta', style: 'cancel' },
+        {
+          text: 'Poista',
+          style: 'destructive',
+          onPress: async () => {
+            setEnding(true);
+            try {
+              await deleteEvening(activeEvening.id);
+              await refreshFeed();
+            } catch (error) {
+              Alert.alert('Illan poisto epäonnistui', getErrorMessage(error));
+            } finally {
+              setEnding(false);
+            }
+          },
+        },
+        {
+          text: 'Tallenna historiaan',
+          onPress: async () => {
+            setEnding(true);
+            try {
+              await endEvening();
+            } catch (error) {
+              Alert.alert('Illan lopetus epäonnistui', getErrorMessage(error));
+            } finally {
+              setEnding(false);
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  if (!activeEvening) {
+    return (
+      <View style={styles.eveningButtonRow}>
+        <Pressable
+          onPress={onStartPress}
+          style={({ pressed }) => [
+            styles.eveningActionButton,
+            { backgroundColor: tint, opacity: pressed ? 0.88 : 1 },
+          ]}>
+          <IconSymbol name="flame.fill" size={16} color="#fff" />
+          <ThemedText style={styles.eveningActionButtonText}>Aloita ilta</ThemedText>
+        </Pressable>
+        <Pressable
+          onPress={onJoinPress}
+          style={({ pressed }) => [
+            styles.eveningActionButtonOutline,
+            { borderColor, opacity: pressed ? 0.7 : 1 },
+          ]}>
+          <ThemedText type="defaultSemiBold">Liity koodilla</ThemedText>
+        </Pressable>
+      </View>
+    );
+  }
+
+  return (
+    <ThemedView style={[styles.eveningCard, { backgroundColor: cardColor, borderColor }]} elevated>
+      <View style={styles.eveningCardHeader}>
+        <ThemedText type="defaultSemiBold">🍻 {activeEvening.name}</ThemedText>
+        {isHost && (
+          <View style={[styles.eveningHostBadge, { backgroundColor: tintSoft }]}>
+            <ThemedText style={[styles.eveningHostBadgeText, { color: tint }]}>Isäntä</ThemedText>
+          </View>
+        )}
+      </View>
+      <ThemedText style={styles.eveningCode}>
+        {formatDate(activeEvening.createdAt)} · Koodi: {activeEvening.joinCode}
+      </ThemedText>
+      <View style={styles.eveningButtonRow}>
+        <Pressable
+          onPress={() => router.push({ pathname: '/evening', params: { id: activeEvening.id } })}
+          style={({ pressed }) => [
+            styles.eveningActionButton,
+            { backgroundColor: tint, opacity: pressed ? 0.88 : 1 },
+          ]}>
+          <ThemedText style={styles.eveningActionButtonText}>Avaa illan feed</ThemedText>
+        </Pressable>
+        {isHost && (
+          <Pressable
+            onPress={handleEnd}
+            disabled={ending}
+            style={({ pressed }) => [
+              styles.eveningActionButtonOutline,
+              { borderColor, opacity: pressed || ending ? 0.7 : 1 },
+            ]}>
+            <ThemedText type="defaultSemiBold">{ending ? 'Lopetetaan…' : 'Lopeta ilta'}</ThemedText>
+          </Pressable>
+        )}
       </View>
     </ThemedView>
   );
 }
 
 export default function FeedScreen() {
-  const { entries, loading, addBeer, todayCount } = useBeer();
-  const [pendingImage, setPendingImage] = useState<string | null>(null);
-  const [caption, setCaption] = useState('');
-  const [saving, setSaving] = useState(false);
+  const { feedEntries, feedLoading, todayCount } = useBeer();
+  const { startEvening, joinEvening, pastEvenings } = useEvening();
+  const logBeer = useLogBeerFlow();
+  const [startModalVisible, setStartModalVisible] = useState(false);
+  const [joinModalVisible, setJoinModalVisible] = useState(false);
+  const [eveningName, setEveningName] = useState('');
+  const [joinCode, setJoinCode] = useState('');
+  const [eveningSaving, setEveningSaving] = useState(false);
   const textColor = useThemeColor({}, 'text');
   const cardColor = useThemeColor({}, 'card');
   const tintSoft = useThemeColor({}, 'tintSoft');
   const scheme = useColorScheme() ?? 'light';
 
-  const handlePress = async () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-
-    const permission = await ImagePicker.requestCameraPermissionsAsync();
-    if (!permission.granted) {
-      Alert.alert('Kameraa ei voitu avata', 'Salli kameran käyttö merkataksesi kaljan kuvalla.');
-      return;
-    }
-
-    const result = await ImagePicker.launchCameraAsync({
-      allowsEditing: true,
-      mediaTypes: ['images'],
-      quality: 0.7,
-    });
-
-    if (!result.canceled && result.assets[0]) {
-      setPendingImage(result.assets[0].uri);
-      setCaption('');
-    }
+  const handleCloseStartModal = () => {
+    if (eveningSaving) return;
+    setStartModalVisible(false);
+    setEveningName('');
   };
 
-  const handleSave = async () => {
-    if (!pendingImage) return;
-
-    setSaving(true);
+  const handleStartEvening = async () => {
+    if (!eveningName.trim()) return;
+    setEveningSaving(true);
     try {
-      await addBeer(pendingImage, caption.trim() || CAPTION_PLACEHOLDER);
-      setPendingImage(null);
-      setCaption('');
+      await startEvening(eveningName.trim());
+      setStartModalVisible(false);
+      setEveningName('');
     } catch (error) {
-      console.error('addBeer failed:', error);
-      Alert.alert('Tallennus epäonnistui', getErrorMessage(error));
+      Alert.alert('Illan aloitus epäonnistui', getErrorMessage(error));
     } finally {
-      setSaving(false);
+      setEveningSaving(false);
     }
   };
 
-  const handleCancel = () => {
-    if (saving) return;
-    setPendingImage(null);
-    setCaption('');
+  const handleCloseJoinModal = () => {
+    if (eveningSaving) return;
+    setJoinModalVisible(false);
+    setJoinCode('');
+  };
+
+  const handleJoinEvening = async () => {
+    if (!joinCode.trim()) return;
+    setEveningSaving(true);
+    try {
+      await joinEvening(joinCode.trim());
+      setJoinModalVisible(false);
+      setJoinCode('');
+    } catch (error) {
+      Alert.alert('Iltaan liittyminen epäonnistui', getErrorMessage(error));
+    } finally {
+      setEveningSaving(false);
+    }
   };
 
   return (
@@ -118,7 +234,7 @@ export default function FeedScreen() {
       <FlatList
         style={styles.container}
         contentContainerStyle={styles.contentContainer}
-        data={entries}
+        data={feedEntries}
         keyExtractor={(item) => item.id}
         renderItem={({ item }) => <FeedItem entry={item} />}
         ListHeaderComponent={
@@ -127,7 +243,7 @@ export default function FeedScreen() {
             <ThemedText style={styles.subtitle}>{CAPTION_PLACEHOLDER}</ThemedText>
 
             <Pressable
-              onPress={handlePress}
+              onPress={logBeer.capture}
               style={({ pressed }) => [styles.logButtonWrap, { opacity: pressed ? 0.88 : 1 }]}>
               <LinearGradient
                 colors={AccentGradient[scheme]}
@@ -148,6 +264,22 @@ export default function FeedScreen() {
               </ThemedText>
             </View>
 
+            <EveningBanner
+              onStartPress={() => setStartModalVisible(true)}
+              onJoinPress={() => setJoinModalVisible(true)}
+            />
+
+            {pastEvenings.length > 0 && (
+              <View style={styles.eveningHistorySection}>
+                <ThemedText type="eyebrow" style={styles.feedTitle}>
+                  Illat
+                </ThemedText>
+                {pastEvenings.map((evening) => (
+                  <EveningHistoryRow key={evening.id} evening={evening} />
+                ))}
+              </View>
+            )}
+
             <ThemedText type="eyebrow" style={styles.feedTitle}>
               Feed
             </ThemedText>
@@ -155,7 +287,7 @@ export default function FeedScreen() {
         }
         ListEmptyComponent={
           <ThemedView style={styles.emptyState}>
-            {loading ? (
+            {feedLoading ? (
               <ActivityIndicator />
             ) : (
               <>
@@ -169,39 +301,93 @@ export default function FeedScreen() {
         }
       />
 
-      <Modal visible={pendingImage !== null} animationType="slide" transparent onRequestClose={handleCancel}>
-        <View style={styles.modalOverlay}>
+      <LogBeerModal
+        visible={logBeer.pendingImage !== null}
+        imageUri={logBeer.pendingImage}
+        caption={logBeer.caption}
+        saving={logBeer.saving}
+        onChangeCaption={logBeer.setCaption}
+        onCancel={logBeer.cancel}
+        onSave={logBeer.save}
+      />
+
+      <Modal
+        visible={startModalVisible}
+        animationType="slide"
+        transparent
+        onRequestClose={handleCloseStartModal}>
+        <KeyboardAvoidingView
+          style={styles.modalOverlay}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <ThemedView style={[styles.modalCard, Shadow]} lightColor={cardColor} darkColor={cardColor}>
-            {pendingImage && (
-              <Image source={{ uri: pendingImage }} style={styles.modalImage} contentFit="cover" />
-            )}
+            <ThemedText type="subtitle">Aloita ilta</ThemedText>
             <TextInput
               style={[styles.captionInput, { color: textColor }]}
-              placeholder={CAPTION_PLACEHOLDER}
+              placeholder="Esim. Perjantain pubikierros"
               placeholderTextColor="#8888"
-              value={caption}
-              onChangeText={setCaption}
+              value={eveningName}
+              onChangeText={setEveningName}
             />
             <View style={styles.modalButtons}>
               <Pressable
-                style={[styles.modalCancelButton, saving && styles.buttonDisabled]}
-                onPress={handleCancel}
-                disabled={saving}>
+                style={[styles.modalCancelButton, eveningSaving && styles.buttonDisabled]}
+                onPress={handleCloseStartModal}
+                disabled={eveningSaving}>
                 <ThemedText>Peruuta</ThemedText>
               </Pressable>
               <Pressable
-                style={[styles.modalSaveButton, saving && styles.buttonDisabled]}
-                onPress={handleSave}
-                disabled={saving}>
-                {saving ? (
+                style={[styles.modalSaveButton, eveningSaving && styles.buttonDisabled]}
+                onPress={handleStartEvening}
+                disabled={eveningSaving}>
+                {eveningSaving ? (
                   <ActivityIndicator color="#fff" />
                 ) : (
-                  <ThemedText style={styles.modalSaveButtonText}>Jaa feediin</ThemedText>
+                  <ThemedText style={styles.modalSaveButtonText}>Aloita</ThemedText>
                 )}
               </Pressable>
             </View>
           </ThemedView>
-        </View>
+        </KeyboardAvoidingView>
+      </Modal>
+
+      <Modal
+        visible={joinModalVisible}
+        animationType="slide"
+        transparent
+        onRequestClose={handleCloseJoinModal}>
+        <KeyboardAvoidingView
+          style={styles.modalOverlay}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+          <ThemedView style={[styles.modalCard, Shadow]} lightColor={cardColor} darkColor={cardColor}>
+            <ThemedText type="subtitle">Liity iltaan</ThemedText>
+            <TextInput
+              style={[styles.captionInput, { color: textColor }]}
+              placeholder="Syötä koodi"
+              placeholderTextColor="#8888"
+              autoCapitalize="characters"
+              value={joinCode}
+              onChangeText={setJoinCode}
+            />
+            <View style={styles.modalButtons}>
+              <Pressable
+                style={[styles.modalCancelButton, eveningSaving && styles.buttonDisabled]}
+                onPress={handleCloseJoinModal}
+                disabled={eveningSaving}>
+                <ThemedText>Peruuta</ThemedText>
+              </Pressable>
+              <Pressable
+                style={[styles.modalSaveButton, eveningSaving && styles.buttonDisabled]}
+                onPress={handleJoinEvening}
+                disabled={eveningSaving}>
+                {eveningSaving ? (
+                  <ActivityIndicator color="#fff" />
+                ) : (
+                  <ThemedText style={styles.modalSaveButtonText}>Liity</ThemedText>
+                )}
+              </Pressable>
+            </View>
+          </ThemedView>
+        </KeyboardAvoidingView>
       </Modal>
     </SafeAreaView>
   );
@@ -265,23 +451,98 @@ const styles = StyleSheet.create({
   feedTitle: {
     marginBottom: 8,
   },
-  card: {
+  eveningButtonRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginBottom: 20,
+  },
+  eveningActionButton: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
-    padding: 14,
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 12,
+    borderRadius: 14,
+  },
+  eveningActionButtonText: {
+    color: '#fff',
+    fontWeight: '700',
+  },
+  eveningActionButtonOutline: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 12,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  eveningCard: {
+    padding: 16,
     borderRadius: 18,
     borderWidth: StyleSheet.hairlineWidth,
-    marginBottom: 12,
+    marginBottom: 20,
+    gap: 10,
+  },
+  eveningCardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  eveningHostBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 10,
+  },
+  eveningHostBadgeText: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  eveningCode: {
+    opacity: 0.7,
+    letterSpacing: 1,
+  },
+  eveningHistorySection: {
+    marginBottom: 20,
+  },
+  card: {
+    borderRadius: 20,
+    borderWidth: StyleSheet.hairlineWidth,
+    marginBottom: 16,
+    overflow: 'hidden',
+  },
+  cardImageWrap: {
+    position: 'relative',
   },
   cardImage: {
-    width: 56,
-    height: 56,
-    borderRadius: 12,
+    width: '100%',
+    aspectRatio: 1,
+  },
+  cardImageScrim: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 72,
+  },
+  cardUsernameWrap: {
+    position: 'absolute',
+    top: 10,
+    left: 12,
+    paddingHorizontal: 4,
+    paddingVertical: 4,
+  },
+  cardUsername: {
+    color: '#fff',
+    fontWeight: '700',
+    fontSize: 15,
+    textShadowColor: '#00000099',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 4,
   },
   cardBody: {
-    flex: 1,
-    gap: 2,
+    gap: 4,
+    padding: 14,
   },
   cardTime: {
     fontSize: 13,
@@ -309,11 +570,6 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     gap: 14,
-  },
-  modalImage: {
-    width: '100%',
-    height: 260,
-    borderRadius: 16,
   },
   captionInput: {
     borderWidth: StyleSheet.hairlineWidth,

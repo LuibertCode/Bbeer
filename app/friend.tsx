@@ -1,11 +1,18 @@
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Image } from 'expo-image';
+import { useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { ImageViewerModal } from '@/components/image-viewer-modal';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { IconSymbol, type IconSymbolName } from '@/components/ui/icon-symbol';
 import { type BeerEntry, useBeer } from '@/contexts/beer-context';
+import { profilesById } from '@/contexts/friends-context';
 import { useThemeColor } from '@/hooks/use-theme-color';
+import { computeStreak, groupByDay } from '@/lib/beer-stats';
+import { formatDateTime } from '@/lib/format';
 
 function StatBadgeIcon({ name, color, soft }: { name: IconSymbolName; color: string; soft: string }) {
   return (
@@ -15,58 +22,92 @@ function StatBadgeIcon({ name, color, soft }: { name: IconSymbolName; color: str
   );
 }
 
-function groupByDay(entries: BeerEntry[]) {
-  const map = new Map<string, { date: Date; count: number }>();
-  for (const entry of entries) {
-    const date = new Date(entry.timestamp);
-    const key = date.toDateString();
-    const existing = map.get(key);
-    if (existing) {
-      existing.count += 1;
-    } else {
-      map.set(key, { date, count: 1 });
-    }
-  }
-  return Array.from(map.values()).sort((a, b) => b.date.getTime() - a.date.getTime());
+function EntryRow({ entry, onPress }: { entry: BeerEntry; onPress: () => void }) {
+  const cardColor = useThemeColor({}, 'card');
+  const borderColor = useThemeColor({}, 'border');
+
+  return (
+    <ThemedView style={[styles.entryRow, { backgroundColor: cardColor, borderColor }]} elevated>
+      <Pressable onPress={onPress}>
+        <Image source={{ uri: entry.imageUri }} style={styles.entryImage} contentFit="cover" />
+      </Pressable>
+      <View style={styles.entryBody}>
+        <ThemedText type="defaultSemiBold" numberOfLines={1}>
+          {entry.caption}
+        </ThemedText>
+        <ThemedText style={styles.entryTime}>{formatDateTime(entry.timestamp)}</ThemedText>
+      </View>
+    </ThemedView>
+  );
 }
 
-function computeStreak(days: { date: Date }[]) {
-  if (days.length === 0) return 0;
-  const daySet = new Set(days.map((d) => d.date.toDateString()));
-  const cursor = new Date();
-  cursor.setHours(0, 0, 0, 0);
-  let streak = 0;
-  while (daySet.has(cursor.toDateString())) {
-    streak += 1;
-    cursor.setDate(cursor.getDate() - 1);
-  }
-  return streak;
-}
-
-function formatDayLabel(date: Date) {
-  const today = new Date();
-  const yesterday = new Date();
-  yesterday.setDate(today.getDate() - 1);
-  if (date.toDateString() === today.toDateString()) return 'Tänään';
-  if (date.toDateString() === yesterday.toDateString()) return 'Eilen';
-  return date.toLocaleDateString('fi-FI', { weekday: 'long', day: 'numeric', month: 'numeric' });
-}
-
-export default function StatsScreen() {
-  const { entries, totalCount, weekCount } = useBeer();
+export default function FriendProfileScreen() {
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { fetchUserEntries } = useBeer();
   const tint = useThemeColor({}, 'tint');
   const tintSoft = useThemeColor({}, 'tintSoft');
   const cardColor = useThemeColor({}, 'card');
   const borderColor = useThemeColor({}, 'border');
-  const days = groupByDay(entries);
+
+  const [username, setUsername] = useState<string | null>(null);
+  const [entries, setEntries] = useState<BeerEntry[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [viewingImage, setViewingImage] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!id) {
+      setLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setLoading(true);
+
+    Promise.all([profilesById([id]), fetchUserEntries(id)])
+      .then(([usernames, data]) => {
+        if (cancelled) return;
+        setUsername(usernames.get(id) ?? null);
+        setEntries(data);
+      })
+      .catch(() => {
+        if (!cancelled) setEntries([]);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [id, fetchUserEntries]);
+
+  if (loading) {
+    return (
+      <ThemedView style={styles.emptyContainer}>
+        <ActivityIndicator />
+      </ThemedView>
+    );
+  }
+
+  if (!id || !username) {
+    return (
+      <ThemedView style={styles.emptyContainer}>
+        <ThemedText style={styles.emptyText}>Profiilia ei löytynyt.</ThemedText>
+      </ThemedView>
+    );
+  }
+
+  const totalCount = entries.length;
+  const now = Date.now();
+  const oneDay = 24 * 60 * 60 * 1000;
+  const weekCount = entries.filter((e) => now - e.timestamp < 7 * oneDay).length;
+  const days = groupByDay(entries.map((e) => e.timestamp));
   const streak = computeStreak(days);
   const average = days.length > 0 ? (totalCount / days.length).toFixed(1) : '0';
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top']}>
+    <SafeAreaView style={styles.safeArea} edges={['bottom']}>
       <ScrollView style={styles.container} contentContainerStyle={styles.contentContainer}>
-        <ThemedText type="title">Tilastot</ThemedText>
-        <ThemedText style={styles.subtitle}>Sinun kaljahistoriasi</ThemedText>
+        <ThemedText type="title">@{username}</ThemedText>
 
         <View style={styles.statsGrid}>
           <ThemedView style={[styles.statCard, { backgroundColor: cardColor, borderColor }]} elevated>
@@ -100,32 +141,22 @@ export default function StatsScreen() {
         </View>
 
         <ThemedText type="subtitle" style={styles.historyTitle}>
-          Historia
+          Päivitykset
         </ThemedText>
 
-        {days.length === 0 ? (
+        {entries.length === 0 ? (
           <ThemedView style={styles.emptyState}>
-            <ThemedText style={styles.emptyEmoji}>📊</ThemedText>
-            <ThemedText style={styles.emptyText}>
-              Merkkaa ensimmäinen kalja Feed-välilehdellä nähdäksesi tilastosi.
-            </ThemedText>
+            <ThemedText style={styles.emptyEmoji}>🍺</ThemedText>
+            <ThemedText style={styles.emptyText}>Ei vielä kaljoja merkattuna.</ThemedText>
           </ThemedView>
         ) : (
-          days.map((day) => (
-            <ThemedView
-              key={day.date.toDateString()}
-              style={[styles.dayRow, { backgroundColor: cardColor, borderColor }]}
-              elevated>
-              <ThemedText type="defaultSemiBold">{formatDayLabel(day.date)}</ThemedText>
-              <View style={[styles.dayCountBadge, { backgroundColor: tintSoft }]}>
-                <ThemedText style={[styles.dayCountText, { color: tint }]}>
-                  {day.count} {day.count === 1 ? 'kalja' : 'kaljaa'}
-                </ThemedText>
-              </View>
-            </ThemedView>
+          entries.map((entry) => (
+            <EntryRow key={entry.id} entry={entry} onPress={() => setViewingImage(entry.imageUri)} />
           ))
         )}
       </ScrollView>
+
+      <ImageViewerModal imageUri={viewingImage} onClose={() => setViewingImage(null)} />
     </SafeAreaView>
   );
 }
@@ -139,17 +170,15 @@ const styles = StyleSheet.create({
   },
   contentContainer: {
     paddingHorizontal: 20,
+    paddingTop: 16,
     paddingBottom: 32,
     gap: 4,
-  },
-  subtitle: {
-    opacity: 0.7,
-    marginBottom: 16,
   },
   statsGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 12,
+    marginTop: 16,
     marginBottom: 24,
   },
   statCard: {
@@ -175,23 +204,27 @@ const styles = StyleSheet.create({
   historyTitle: {
     marginBottom: 8,
   },
-  dayRow: {
+  entryRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: 14,
+    gap: 12,
+    padding: 12,
     borderRadius: 16,
     borderWidth: StyleSheet.hairlineWidth,
     marginBottom: 10,
   },
-  dayCountBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+  entryImage: {
+    width: 48,
+    height: 48,
     borderRadius: 10,
   },
-  dayCountText: {
+  entryBody: {
+    flex: 1,
+    gap: 2,
+  },
+  entryTime: {
     fontSize: 13,
-    fontWeight: '700',
+    opacity: 0.6,
   },
   emptyState: {
     alignItems: 'center',
@@ -200,6 +233,12 @@ const styles = StyleSheet.create({
   },
   emptyEmoji: {
     fontSize: 36,
+  },
+  emptyContainer: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 20,
   },
   emptyText: {
     textAlign: 'center',

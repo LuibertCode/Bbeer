@@ -34,6 +34,8 @@ const MAPPING = {
   'questionmark.circle.fill': 'help',
   'info.circle.fill': 'info',
   'rectangle.portrait.and.arrow.right': 'logout',
+  'pencil': 'edit',
+  'trash.fill': 'delete',
 } as IconMapping;
 
 /**

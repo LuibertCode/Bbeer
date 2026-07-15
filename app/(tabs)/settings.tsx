@@ -1,13 +1,43 @@
 import { version } from 'expo/package.json';
 import { useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Alert,
+  KeyboardAvoidingView,
+  Linking,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  TextInput,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { IconSymbol, type IconSymbolName } from '@/components/ui/icon-symbol';
 import { useAuth } from '@/contexts/auth-context';
+import { useNotificationPrefs } from '@/contexts/notification-context';
+import { useProfile } from '@/contexts/profile-context';
+import { useThemePreference } from '@/contexts/theme-preference-context';
 import { useThemeColor } from '@/hooks/use-theme-color';
+import { getErrorMessage } from '@/lib/format';
+
+const FEEDBACK_EMAIL = 'luuhieta@gmail.com';
+
+async function handleFeedbackPress() {
+  const url = `mailto:${FEEDBACK_EMAIL}?subject=${encodeURIComponent('Bbeer-palaute')}`;
+  try {
+    const supported = await Linking.canOpenURL(url);
+    if (!supported) throw new Error('Sähköpostisovellusta ei löytynyt.');
+    await Linking.openURL(url);
+  } catch (error) {
+    Alert.alert('Sähköpostin avaus epäonnistui', getErrorMessage(error));
+  }
+}
 
 function SettingsSection({ title, children }: { title: string; children: ReactNode }) {
   const cardColor = useThemeColor({}, 'card');
@@ -70,11 +100,66 @@ function Row({
 
 export default function SettingsScreen() {
   const { session, signOut } = useAuth();
-  const [notifications, setNotifications] = useState(true);
-  const [friendActivity, setFriendActivity] = useState(true);
-  const [forceDarkMode, setForceDarkMode] = useState(false);
+  const { profile, updateUsername } = useProfile();
+  const { forceDarkMode, setForceDarkMode } = useThemePreference();
+  const {
+    notificationsEnabled,
+    notifyFriendEvenings,
+    setNotificationsEnabled,
+    setNotifyFriendEvenings,
+  } = useNotificationPrefs();
+  const [notifSaving, setNotifSaving] = useState(false);
   const [metricUnits, setMetricUnits] = useState(true);
+  const [editVisible, setEditVisible] = useState(false);
+  const [usernameDraft, setUsernameDraft] = useState('');
+  const [saving, setSaving] = useState(false);
   const textSecondary = useThemeColor({ light: '#687076', dark: '#9BA1A6' }, 'text');
+  const textColor = useThemeColor({}, 'text');
+  const cardColor = useThemeColor({}, 'card');
+
+  const openEdit = () => {
+    setUsernameDraft(profile?.username ?? '');
+    setEditVisible(true);
+  };
+
+  const closeEdit = () => {
+    if (saving) return;
+    setEditVisible(false);
+  };
+
+  const handleSaveUsername = async () => {
+    setSaving(true);
+    try {
+      await updateUsername(usernameDraft.trim());
+      setEditVisible(false);
+    } catch (error) {
+      Alert.alert('Tallennus epäonnistui', getErrorMessage(error));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleToggleNotifications = async (value: boolean) => {
+    setNotifSaving(true);
+    try {
+      await setNotificationsEnabled(value);
+    } catch (error) {
+      Alert.alert('Ilmoitusten muutos epäonnistui', getErrorMessage(error));
+    } finally {
+      setNotifSaving(false);
+    }
+  };
+
+  const handleToggleFriendEvenings = async (value: boolean) => {
+    setNotifSaving(true);
+    try {
+      await setNotifyFriendEvenings(value);
+    } catch (error) {
+      Alert.alert('Asetuksen tallennus epäonnistui', getErrorMessage(error));
+    } finally {
+      setNotifSaving(false);
+    }
+  };
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
@@ -85,14 +170,26 @@ export default function SettingsScreen() {
           <Row
             icon="bell.fill"
             label="Ilmoitukset"
-            description="Muistutukset ja päivitykset"
-            control={<Switch value={notifications} onValueChange={setNotifications} />}
+            description="Puhelimen ilmoitukset päälle/pois"
+            control={
+              <Switch
+                value={notificationsEnabled}
+                onValueChange={handleToggleNotifications}
+                disabled={notifSaving}
+              />
+            }
           />
           <Row
             icon="person.2.fill"
-            label="Kavereiden aktiviteetti"
-            description="Kun kaveri kirjaa uuden oluen"
-            control={<Switch value={friendActivity} onValueChange={setFriendActivity} />}
+            label="Kaveri aloittaa illan"
+            description="Ilmoitus kun kaveri aloittaa illan"
+            control={
+              <Switch
+                value={notificationsEnabled && notifyFriendEvenings}
+                onValueChange={handleToggleFriendEvenings}
+                disabled={notifSaving || !notificationsEnabled}
+              />
+            }
             last
           />
         </SettingsSection>
@@ -121,9 +218,9 @@ export default function SettingsScreen() {
           <Row
             icon="person.crop.circle.fill"
             label="Muokkaa profiilia"
-            description={session?.user.email}
+            description={profile ? `@${profile.username} · ${session?.user.email}` : session?.user.email}
             control={<IconSymbol name="chevron.right" size={18} color={textSecondary} />}
-            onPress={() => {}}
+            onPress={openEdit}
           />
           <Row
             icon="lock.fill"
@@ -139,11 +236,49 @@ export default function SettingsScreen() {
             icon="questionmark.circle.fill"
             label="Anna palautetta"
             control={<IconSymbol name="chevron.right" size={18} color={textSecondary} />}
-            onPress={() => {}}
+            onPress={handleFeedbackPress}
           />
           <Row icon="info.circle.fill" label="Tietoa sovelluksesta" description={`Versio ${version}`} last />
         </SettingsSection>
       </ScrollView>
+
+      <Modal visible={editVisible} animationType="slide" transparent onRequestClose={closeEdit}>
+        <KeyboardAvoidingView
+          style={styles.modalOverlay}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+          <ThemedView style={styles.modalCard} lightColor={cardColor} darkColor={cardColor}>
+            <ThemedText type="subtitle">Muokkaa profiilia</ThemedText>
+            <ThemedText style={styles.modalLabel}>Käyttäjänimi</ThemedText>
+            <TextInput
+              style={[styles.modalInput, { color: textColor }]}
+              placeholder="esim. luukas123"
+              placeholderTextColor="#8888"
+              autoCapitalize="none"
+              autoCorrect={false}
+              value={usernameDraft}
+              onChangeText={setUsernameDraft}
+            />
+            <View style={styles.modalButtons}>
+              <Pressable
+                style={[styles.modalCancelButton, saving && styles.buttonDisabled]}
+                onPress={closeEdit}
+                disabled={saving}>
+                <ThemedText>Peruuta</ThemedText>
+              </Pressable>
+              <Pressable
+                style={[styles.modalSaveButton, saving && styles.buttonDisabled]}
+                onPress={handleSaveUsername}
+                disabled={saving || usernameDraft.trim().length === 0}>
+                {saving ? (
+                  <ActivityIndicator color="#fff" />
+                ) : (
+                  <ThemedText style={styles.modalSaveButtonText}>Tallenna</ThemedText>
+                )}
+              </Pressable>
+            </View>
+          </ThemedView>
+        </KeyboardAvoidingView>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -198,5 +333,55 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.7,
+  },
+  modalOverlay: {
+    flex: 1,
+    justifyContent: 'flex-end',
+    backgroundColor: '#00000088',
+  },
+  modalCard: {
+    padding: 20,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    gap: 10,
+  },
+  modalLabel: {
+    fontSize: 13,
+    opacity: 0.6,
+    marginTop: 4,
+  },
+  modalInput: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: '#8888',
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    fontSize: 16,
+  },
+  modalButtons: {
+    flexDirection: 'row',
+    gap: 12,
+    marginTop: 8,
+  },
+  modalCancelButton: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 14,
+    borderRadius: 14,
+    backgroundColor: '#8882',
+  },
+  modalSaveButton: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 14,
+    borderRadius: 14,
+    backgroundColor: '#B3722C',
+  },
+  modalSaveButtonText: {
+    color: '#fff',
+    fontWeight: '700',
+  },
+  buttonDisabled: {
+    opacity: 0.6,
   },
 });
