@@ -66,13 +66,34 @@ function EveningBanner({
   onStartPress: () => void;
   onJoinPress: () => void;
 }) {
-  const { activeEvening, isHost, endEvening, deleteEvening } = useEvening();
+  const { activeEvening, isHost, endEvening, deleteEvening, leaveEvening } = useEvening();
   const { refreshFeed } = useBeer();
   const cardColor = useThemeColor({}, 'card');
   const borderColor = useThemeColor({}, 'border');
   const tint = useThemeColor({}, 'tint');
   const tintSoft = useThemeColor({}, 'tintSoft');
   const [ending, setEnding] = useState(false);
+
+  const handleLeave = () => {
+    if (!activeEvening) return;
+    Alert.alert('Leave evening', `Leave "${activeEvening.name}"? You'll need the join code to rejoin.`, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Leave',
+        style: 'destructive',
+        onPress: async () => {
+          setEnding(true);
+          try {
+            await leaveEvening();
+          } catch (error) {
+            Alert.alert('Failed to leave evening', getErrorMessage(error));
+          } finally {
+            setEnding(false);
+          }
+        },
+      },
+    ]);
+  };
 
   const handleEnd = () => {
     if (!activeEvening) return;
@@ -159,7 +180,7 @@ function EveningBanner({
           ]}>
           <ThemedText style={styles.eveningActionButtonText}>Open evening feed</ThemedText>
         </Pressable>
-        {isHost && (
+        {isHost ? (
           <Pressable
             onPress={handleEnd}
             disabled={ending}
@@ -168,6 +189,16 @@ function EveningBanner({
               { borderColor, opacity: pressed || ending ? 0.7 : 1 },
             ]}>
             <ThemedText type="defaultSemiBold">{ending ? 'Ending…' : 'End evening'}</ThemedText>
+          </Pressable>
+        ) : (
+          <Pressable
+            onPress={handleLeave}
+            disabled={ending}
+            style={({ pressed }) => [
+              styles.eveningActionButtonOutline,
+              { borderColor, opacity: pressed || ending ? 0.7 : 1 },
+            ]}>
+            <ThemedText type="defaultSemiBold">{ending ? 'Leaving…' : 'Leave evening'}</ThemedText>
           </Pressable>
         )}
       </View>

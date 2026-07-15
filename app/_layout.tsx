@@ -6,6 +6,7 @@ import 'react-native-reanimated';
 
 import { AuthScreen } from '@/components/auth-screen';
 import { CreateProfileScreen } from '@/components/create-profile-screen';
+import { SetNewPasswordScreen } from '@/components/set-new-password-screen';
 import { ThemedView } from '@/components/themed-view';
 import { AuthProvider, useAuth } from '@/contexts/auth-context';
 import { BeerProvider } from '@/contexts/beer-context';
@@ -54,7 +55,7 @@ function ProfileGate() {
 }
 
 function AppGate() {
-  const { session, loading } = useAuth();
+  const { session, loading, passwordRecovery } = useAuth();
   const tint = useThemeColor({}, 'tint');
 
   if (loading) {
@@ -63,6 +64,13 @@ function AppGate() {
         <ActivityIndicator size="large" color={tint} />
       </ThemedView>
     );
+  }
+
+  // Checked before the normal !session branch: the recovery link's deep
+  // link already exchanged a code for a real session, but the user still
+  // needs to set a new password before doing anything else in the app.
+  if (passwordRecovery) {
+    return <SetNewPasswordScreen />;
   }
 
   if (!session) {

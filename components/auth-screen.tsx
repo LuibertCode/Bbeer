@@ -18,10 +18,10 @@ import { useAuth } from '@/contexts/auth-context';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useThemeColor } from '@/hooks/use-theme-color';
 
-type Mode = 'signIn' | 'signUp';
+type Mode = 'signIn' | 'signUp' | 'reset';
 
 export function AuthScreen() {
-  const { signIn, signUp } = useAuth();
+  const { signIn, signUp, resetPassword } = useAuth();
   const scheme = useColorScheme() ?? 'light';
   const textColor = useThemeColor({}, 'text');
   const cardColor = useThemeColor({}, 'card');
@@ -34,8 +34,8 @@ export function AuthScreen() {
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
 
-  const switchMode = () => {
-    setMode((prev) => (prev === 'signIn' ? 'signUp' : 'signIn'));
+  const switchMode = (next: Mode) => {
+    setMode(next);
     setError(null);
     setInfo(null);
   };
@@ -43,6 +43,22 @@ export function AuthScreen() {
   const handleSubmit = async () => {
     setError(null);
     setInfo(null);
+
+    if (mode === 'reset') {
+      if (!email.trim()) {
+        setError('Please enter your email.');
+        return;
+      }
+      setSubmitting(true);
+      const { error } = await resetPassword(email.trim());
+      if (error) {
+        setError(error);
+      } else {
+        setInfo("If that email has an account, we've sent a password reset link.");
+      }
+      setSubmitting(false);
+      return;
+    }
 
     if (!email.trim() || !password) {
       setError('Please fill in both email and password.');
@@ -74,7 +90,11 @@ export function AuthScreen() {
             🍻 Bbeer
           </ThemedText>
           <ThemedText style={styles.subtitle}>
-            {mode === 'signIn' ? 'Sign in to continue' : 'Create an account to get started'}
+            {mode === 'signIn'
+              ? 'Sign in to continue'
+              : mode === 'signUp'
+                ? 'Create an account to get started'
+                : "Enter your email and we'll send you a reset link"}
           </ThemedText>
 
           <ThemedView style={[styles.card, { backgroundColor: cardColor, borderColor }]} elevated>
@@ -88,15 +108,23 @@ export function AuthScreen() {
               keyboardType="email-address"
               style={[styles.input, { color: textColor, borderColor }]}
             />
-            <TextInput
-              value={password}
-              onChangeText={setPassword}
-              placeholder="Password"
-              placeholderTextColor="#8888"
-              secureTextEntry
-              autoCapitalize="none"
-              style={[styles.input, { color: textColor, borderColor }]}
-            />
+            {mode !== 'reset' && (
+              <TextInput
+                value={password}
+                onChangeText={setPassword}
+                placeholder="Password"
+                placeholderTextColor="#8888"
+                secureTextEntry
+                autoCapitalize="none"
+                style={[styles.input, { color: textColor, borderColor }]}
+              />
+            )}
+
+            {mode === 'signIn' && (
+              <Pressable onPress={() => switchMode('reset')} style={styles.forgotPasswordButton}>
+                <ThemedText type="link">Forgot password?</ThemedText>
+              </Pressable>
+            )}
 
             {error ? <ThemedText style={styles.errorText}>{error}</ThemedText> : null}
             {info ? <ThemedText style={styles.infoText}>{info}</ThemedText> : null}
@@ -114,16 +142,22 @@ export function AuthScreen() {
                   <ActivityIndicator color="#fff" />
                 ) : (
                   <ThemedText style={styles.submitButtonText}>
-                    {mode === 'signIn' ? 'Sign in' : 'Create account'}
+                    {mode === 'signIn' ? 'Sign in' : mode === 'signUp' ? 'Create account' : 'Send reset link'}
                   </ThemedText>
                 )}
               </LinearGradient>
             </Pressable>
           </ThemedView>
 
-          <Pressable onPress={switchMode} style={styles.switchModeButton}>
+          <Pressable
+            onPress={() => switchMode(mode === 'signUp' ? 'signIn' : mode === 'reset' ? 'signIn' : 'signUp')}
+            style={styles.switchModeButton}>
             <ThemedText style={styles.switchModeText}>
-              {mode === 'signIn' ? "Don't have an account? Create one" : 'Already have an account? Sign in'}
+              {mode === 'signIn'
+                ? "Don't have an account? Create one"
+                : mode === 'signUp'
+                  ? 'Already have an account? Sign in'
+                  : 'Back to sign in'}
             </ThemedText>
           </Pressable>
         </View>
@@ -165,6 +199,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 14,
     fontSize: 16,
+  },
+  forgotPasswordButton: {
+    alignSelf: 'flex-end',
   },
   errorText: {
     color: '#D64545',

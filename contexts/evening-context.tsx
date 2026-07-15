@@ -29,6 +29,7 @@ type EveningContextValue = {
   startEvening: (name: string) => Promise<void>;
   joinEvening: (code: string) => Promise<void>;
   endEvening: () => Promise<void>;
+  leaveEvening: () => Promise<void>;
   deleteEvening: (eveningId: string) => Promise<void>;
   fetchEveningById: (eveningId: string) => Promise<Evening>;
   fetchEveningEntries: (eveningId: string) => Promise<EveningEntry[]>;
@@ -168,6 +169,25 @@ export function EveningProvider({ children }: PropsWithChildren) {
     await refreshPastEvenings();
   };
 
+  // For a non-host participant: drops just their own evening_participants
+  // row via the existing "Users can leave evenings" policy, leaving the
+  // evening itself and everyone else's data untouched. Deliberately doesn't
+  // touch beers -- the leaver's own entries stay visible to them via the
+  // "auth.uid() = user_id" clause on the beers select policy regardless of
+  // evening_id, they just lose the shared view of everyone else's.
+  const leaveEvening = async () => {
+    if (!activeEvening) return;
+
+    const { error } = await supabase
+      .from('evening_participants')
+      .delete()
+      .eq('evening_id', activeEvening.id)
+      .eq('user_id', userId);
+    if (error) throw error;
+
+    setActiveEvening(null);
+  };
+
   const deleteEvening = async (eveningId: string) => {
     const { error } = await supabase.from('evenings').delete().eq('id', eveningId).eq('host_id', userId);
     if (error) throw error;
@@ -209,6 +229,7 @@ export function EveningProvider({ children }: PropsWithChildren) {
         startEvening,
         joinEvening,
         endEvening,
+        leaveEvening,
         deleteEvening,
         fetchEveningById,
         fetchEveningEntries,

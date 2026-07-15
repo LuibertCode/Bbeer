@@ -18,7 +18,8 @@ export default function EveningScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const { session } = useAuth();
   const userId = session!.user.id;
-  const { activeEvening, endEvening, deleteEvening, fetchEveningById, fetchEveningEntries } = useEvening();
+  const { activeEvening, endEvening, deleteEvening, leaveEvening, fetchEveningById, fetchEveningEntries } =
+    useEvening();
   const { refreshFeed } = useBeer();
   const [evening, setEvening] = useState<Evening | null>(null);
   const [evLoading, setEvLoading] = useState(true);
@@ -126,6 +127,28 @@ export default function EveningScreen() {
     );
   };
 
+  const handleLeave = () => {
+    if (!evening) return;
+    Alert.alert('Leave evening', `Leave "${evening.name}"? You'll need the join code to rejoin.`, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Leave',
+        style: 'destructive',
+        onPress: async () => {
+          setBusy(true);
+          try {
+            await leaveEvening();
+            router.back();
+          } catch (error) {
+            Alert.alert('Failed to leave evening', getErrorMessage(error));
+          } finally {
+            setBusy(false);
+          }
+        },
+      },
+    ]);
+  };
+
   const handleDeleteEnded = () => {
     if (!evening) return;
     Alert.alert('Delete evening', `Permanently delete "${evening.name}" from your history?`, [
@@ -227,6 +250,15 @@ export default function EveningScreen() {
             disabled={busy}
             style={({ pressed }) => [styles.endButton, { borderColor, opacity: pressed || busy ? 0.7 : 1 }]}>
             <ThemedText type="defaultSemiBold">{busy ? 'Working…' : 'End evening'}</ThemedText>
+          </Pressable>
+        )}
+
+        {!isHost && isCurrentActive && (
+          <Pressable
+            onPress={handleLeave}
+            disabled={busy}
+            style={({ pressed }) => [styles.endButton, { borderColor, opacity: pressed || busy ? 0.7 : 1 }]}>
+            <ThemedText type="defaultSemiBold">{busy ? 'Working…' : 'Leave evening'}</ThemedText>
           </Pressable>
         )}
 
