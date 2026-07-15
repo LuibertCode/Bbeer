@@ -16,6 +16,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { BeerEngagement } from '@/components/beer-engagement';
 import { EveningHistoryRow } from '@/components/evening-history-row';
 import { ImageViewerModal } from '@/components/image-viewer-modal';
 import { CAPTION_PLACEHOLDER, LogBeerModal, useLogBeerFlow } from '@/components/log-beer-flow';
@@ -53,6 +54,7 @@ function FeedItem({ entry }: { entry: FeedEntry }) {
       <View style={styles.cardBody}>
         <ThemedText type="defaultSemiBold">{entry.caption}</ThemedText>
         <ThemedText style={styles.cardTime}>{formatDateTime(entry.timestamp)}</ThemedText>
+        <BeerEngagement beerId={entry.id} />
       </View>
       <ImageViewerModal imageUri={viewingImage} onClose={() => setViewingImage(null)} />
     </ThemedView>
@@ -207,7 +209,7 @@ function EveningBanner({
 }
 
 export default function FeedScreen() {
-  const { feedEntries, feedLoading, todayCount } = useBeer();
+  const { feedEntries, feedLoading, todayCount, refreshFeed } = useBeer();
   const { startEvening, joinEvening, pastEvenings } = useEvening();
   const logBeer = useLogBeerFlow();
   const [startModalVisible, setStartModalVisible] = useState(false);
@@ -215,6 +217,7 @@ export default function FeedScreen() {
   const [eveningName, setEveningName] = useState('');
   const [joinCode, setJoinCode] = useState('');
   const [eveningSaving, setEveningSaving] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const textColor = useThemeColor({}, 'text');
   const cardColor = useThemeColor({}, 'card');
   const tintSoft = useThemeColor({}, 'tintSoft');
@@ -260,6 +263,15 @@ export default function FeedScreen() {
     }
   };
 
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    try {
+      await refreshFeed();
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
       <FlatList
@@ -268,6 +280,8 @@ export default function FeedScreen() {
         data={feedEntries}
         keyExtractor={(item) => item.id}
         renderItem={({ item }) => <FeedItem entry={item} />}
+        refreshing={refreshing}
+        onRefresh={handleRefresh}
         ListHeaderComponent={
           <View style={styles.headerSection}>
             <ThemedText type="title">🍻 Bbeer</ThemedText>

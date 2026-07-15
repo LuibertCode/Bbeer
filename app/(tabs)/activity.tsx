@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { BeerEngagement } from '@/components/beer-engagement';
 import { EveningHistoryRow } from '@/components/evening-history-row';
 import { ImageViewerModal } from '@/components/image-viewer-modal';
 import { ThemedText } from '@/components/themed-text';
@@ -49,28 +50,31 @@ function EntryRow({
   const [viewingImage, setViewingImage] = useState<string | null>(null);
 
   return (
-    <ThemedView style={[styles.entryRow, { backgroundColor: cardColor, borderColor }]} elevated>
-      <Pressable onPress={() => setViewingImage(entry.imageUri)}>
-        <Image source={{ uri: entry.imageUri }} style={styles.entryImage} contentFit="cover" />
-      </Pressable>
-      <View style={styles.entryBody}>
-        <ThemedText type="defaultSemiBold" numberOfLines={1}>
-          {entry.caption}
-        </ThemedText>
-        <ThemedText style={styles.entryTime}>{formatDateTime(entry.timestamp)}</ThemedText>
+    <ThemedView style={[styles.entryRowWrap, { backgroundColor: cardColor, borderColor }]} elevated>
+      <View style={styles.entryRow}>
+        <Pressable onPress={() => setViewingImage(entry.imageUri)}>
+          <Image source={{ uri: entry.imageUri }} style={styles.entryImage} contentFit="cover" />
+        </Pressable>
+        <View style={styles.entryBody}>
+          <ThemedText type="defaultSemiBold" numberOfLines={1}>
+            {entry.caption}
+          </ThemedText>
+          <ThemedText style={styles.entryTime}>{formatDateTime(entry.timestamp)}</ThemedText>
+        </View>
+        <Pressable
+          onPress={() => onEdit(entry)}
+          hitSlop={8}
+          style={({ pressed }) => [styles.entryActionButton, { opacity: pressed ? 0.6 : 1 }]}>
+          <IconSymbol name="pencil" size={18} color={iconColor} />
+        </Pressable>
+        <Pressable
+          onPress={() => onDelete(entry)}
+          hitSlop={8}
+          style={({ pressed }) => [styles.entryActionButton, { opacity: pressed ? 0.6 : 1 }]}>
+          <IconSymbol name="trash.fill" size={18} color={DANGER_COLOR} />
+        </Pressable>
       </View>
-      <Pressable
-        onPress={() => onEdit(entry)}
-        hitSlop={8}
-        style={({ pressed }) => [styles.entryActionButton, { opacity: pressed ? 0.6 : 1 }]}>
-        <IconSymbol name="pencil" size={18} color={iconColor} />
-      </Pressable>
-      <Pressable
-        onPress={() => onDelete(entry)}
-        hitSlop={8}
-        style={({ pressed }) => [styles.entryActionButton, { opacity: pressed ? 0.6 : 1 }]}>
-        <IconSymbol name="trash.fill" size={18} color={DANGER_COLOR} />
-      </Pressable>
+      <BeerEngagement beerId={entry.id} />
       <ImageViewerModal imageUri={viewingImage} onClose={() => setViewingImage(null)} />
     </ThemedView>
   );
@@ -285,14 +289,17 @@ const styles = StyleSheet.create({
   eveningHistorySection: {
     marginBottom: 20,
   },
-  entryRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
+  entryRowWrap: {
+    gap: 10,
     padding: 12,
     borderRadius: 16,
     borderWidth: StyleSheet.hairlineWidth,
     marginBottom: 10,
+  },
+  entryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
   },
   entryImage: {
     width: 48,

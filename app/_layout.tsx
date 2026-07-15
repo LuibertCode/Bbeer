@@ -10,6 +10,7 @@ import { SetNewPasswordScreen } from '@/components/set-new-password-screen';
 import { ThemedView } from '@/components/themed-view';
 import { AuthProvider, useAuth } from '@/contexts/auth-context';
 import { BeerProvider } from '@/contexts/beer-context';
+import { EngagementProvider } from '@/contexts/engagement-context';
 import { EveningProvider } from '@/contexts/evening-context';
 import { FriendsProvider } from '@/contexts/friends-context';
 import { NotificationProvider } from '@/contexts/notification-context';
@@ -42,12 +43,14 @@ function ProfileGate() {
     <FriendsProvider>
       <EveningProvider>
         <BeerProvider>
-          <Stack screenOptions={{ headerBackButtonDisplayMode: 'minimal' }}>
-            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-            <Stack.Screen name="evening" options={{ title: 'Evening feed' }} />
-            <Stack.Screen name="friend" options={{ title: 'Profile' }} />
-            <Stack.Screen name="privacy" options={{ title: 'Privacy' }} />
-          </Stack>
+          <EngagementProvider>
+            <Stack screenOptions={{ headerBackButtonDisplayMode: 'minimal' }}>
+              <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+              <Stack.Screen name="evening" options={{ title: 'Evening feed' }} />
+              <Stack.Screen name="friend" options={{ title: 'Profile' }} />
+              <Stack.Screen name="privacy" options={{ title: 'Privacy' }} />
+            </Stack>
+          </EngagementProvider>
         </BeerProvider>
       </EveningProvider>
     </FriendsProvider>

@@ -31,6 +31,7 @@ export default function FriendsScreen() {
     loading,
     searchProfiles,
     sendRequest,
+    cancelRequest,
     acceptRequest,
     declineRequest,
     removeFriend,
@@ -167,14 +168,18 @@ export default function FriendsScreen() {
                         </Pressable>
                       ) : (
                         <Pressable
-                          onPress={() => withPending(person.id, () => sendRequest(person.id))}
-                          disabled={isOutgoing || isBusy}
+                          onPress={() =>
+                            withPending(person.id, () =>
+                              isOutgoing ? cancelRequest(person.id) : sendRequest(person.id)
+                            )
+                          }
+                          disabled={isBusy}
                           style={({ pressed }) => [
                             styles.addButton,
                             { backgroundColor: isOutgoing ? '#8882' : tint, opacity: pressed ? 0.85 : 1 },
                           ]}>
                           <ThemedText style={[styles.addButtonText, isOutgoing && { color: textColor }]}>
-                            {isOutgoing ? 'Sent' : 'Add'}
+                            {isOutgoing ? 'Cancel' : 'Add'}
                           </ThemedText>
                         </Pressable>
                       )}

@@ -37,6 +37,10 @@ const MAPPING = {
   'pencil': 'edit',
   'trash.fill': 'delete',
   'hand.raised.fill': 'block',
+  'heart.fill': 'favorite',
+  'heart': 'favorite-border',
+  'bubble.left.fill': 'chat-bubble',
+  'bubble.left': 'chat-bubble-outline',
 } as IconMapping;
 
 /**

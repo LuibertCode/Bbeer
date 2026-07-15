@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { BeerEngagement } from '@/components/beer-engagement';
 import { ImageViewerModal } from '@/components/image-viewer-modal';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -27,16 +28,19 @@ function EntryRow({ entry, onPress }: { entry: BeerEntry; onPress: () => void })
   const borderColor = useThemeColor({}, 'border');
 
   return (
-    <ThemedView style={[styles.entryRow, { backgroundColor: cardColor, borderColor }]} elevated>
-      <Pressable onPress={onPress}>
-        <Image source={{ uri: entry.imageUri }} style={styles.entryImage} contentFit="cover" />
-      </Pressable>
-      <View style={styles.entryBody}>
-        <ThemedText type="defaultSemiBold" numberOfLines={1}>
-          {entry.caption}
-        </ThemedText>
-        <ThemedText style={styles.entryTime}>{formatDateTime(entry.timestamp)}</ThemedText>
+    <ThemedView style={[styles.entryRowWrap, { backgroundColor: cardColor, borderColor }]} elevated>
+      <View style={styles.entryRow}>
+        <Pressable onPress={onPress}>
+          <Image source={{ uri: entry.imageUri }} style={styles.entryImage} contentFit="cover" />
+        </Pressable>
+        <View style={styles.entryBody}>
+          <ThemedText type="defaultSemiBold" numberOfLines={1}>
+            {entry.caption}
+          </ThemedText>
+          <ThemedText style={styles.entryTime}>{formatDateTime(entry.timestamp)}</ThemedText>
+        </View>
       </View>
+      <BeerEngagement beerId={entry.id} />
     </ThemedView>
   );
 }
@@ -204,14 +208,17 @@ const styles = StyleSheet.create({
   historyTitle: {
     marginBottom: 8,
   },
-  entryRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
+  entryRowWrap: {
+    gap: 10,
     padding: 12,
     borderRadius: 16,
     borderWidth: StyleSheet.hairlineWidth,
     marginBottom: 10,
+  },
+  entryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
   },
   entryImage: {
     width: 48,

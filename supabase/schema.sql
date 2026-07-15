@@ -73,12 +73,35 @@ alter table public.beers add column if not exists evening_id uuid references pub
 
 create index if not exists beers_evening_id_idx on public.beers (evening_id);
 
+-- One like per user per beer; toggled client-side (insert to like, delete to
+-- unlike) rather than a boolean column, so "who liked this" is just a plain
+-- select.
+create table if not exists public.beer_likes (
+  beer_id uuid not null references public.beers (id) on delete cascade,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (beer_id, user_id)
+);
+
+create table if not exists public.beer_comments (
+  id uuid primary key default gen_random_uuid(),
+  beer_id uuid not null references public.beers (id) on delete cascade,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  body text not null check (char_length(body) between 1 and 500),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists beer_likes_beer_id_idx on public.beer_likes (beer_id);
+create index if not exists beer_comments_beer_id_idx on public.beer_comments (beer_id, created_at);
+
 alter table public.profiles enable row level security;
 alter table public.friendships enable row level security;
 alter table public.blocks enable row level security;
 alter table public.evenings enable row level security;
 alter table public.evening_participants enable row level security;
 alter table public.beers enable row level security;
+alter table public.beer_likes enable row level security;
+alter table public.beer_comments enable row level security;
 
 -- RLS policies below only restrict *which rows* are visible; the role also
 -- needs the base table privileges granted or every query fails with
@@ -89,6 +112,8 @@ grant select, insert, delete on public.blocks to authenticated;
 grant select, insert, update, delete on public.evenings to authenticated;
 grant select, insert, delete on public.evening_participants to authenticated;
 grant select, insert, update, delete on public.beers to authenticated;
+grant select, insert, delete on public.beer_likes to authenticated;
+grant select, insert, delete on public.beer_comments to authenticated;
 
 -- Usernames are meant to be discoverable (that's how friend search works),
 -- so unlike most tables here every signed-in user can select the whole
@@ -366,6 +391,46 @@ create policy "Users can update own beers"
 drop policy if exists "Users can delete own beers" on public.beers;
 create policy "Users can delete own beers"
   on public.beers for delete
+  using (auth.uid() = user_id);
+
+-- Likes/comments piggyback on the beers table's own select policies above
+-- (own beers, friends' beers, evening-shared beers) via this exists-check --
+-- whatever's visible through "beers" is visible here too, and the RLS on
+-- "beers" itself already applies when this subquery runs as the caller.
+drop policy if exists "Users can view likes on visible beers" on public.beer_likes;
+create policy "Users can view likes on visible beers"
+  on public.beer_likes for select
+  using (exists (select 1 from public.beers b where b.id = beer_likes.beer_id));
+
+drop policy if exists "Users can like visible beers" on public.beer_likes;
+create policy "Users can like visible beers"
+  on public.beer_likes for insert
+  with check (
+    auth.uid() = user_id
+    and exists (select 1 from public.beers b where b.id = beer_likes.beer_id)
+  );
+
+drop policy if exists "Users can remove their own like" on public.beer_likes;
+create policy "Users can remove their own like"
+  on public.beer_likes for delete
+  using (auth.uid() = user_id);
+
+drop policy if exists "Users can view comments on visible beers" on public.beer_comments;
+create policy "Users can view comments on visible beers"
+  on public.beer_comments for select
+  using (exists (select 1 from public.beers b where b.id = beer_comments.beer_id));
+
+drop policy if exists "Users can comment on visible beers" on public.beer_comments;
+create policy "Users can comment on visible beers"
+  on public.beer_comments for insert
+  with check (
+    auth.uid() = user_id
+    and exists (select 1 from public.beers b where b.id = beer_comments.beer_id)
+  );
+
+drop policy if exists "Users can delete their own comments" on public.beer_comments;
+create policy "Users can delete their own comments"
+  on public.beer_comments for delete
   using (auth.uid() = user_id);
 
 -- Public bucket: photo URLs are stored directly in beers.image_url and

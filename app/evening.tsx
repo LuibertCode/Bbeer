@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { BeerEngagement } from '@/components/beer-engagement';
 import { ImageViewerModal } from '@/components/image-viewer-modal';
 import { LogBeerModal, useLogBeerFlow } from '@/components/log-beer-flow';
 import { ThemedText } from '@/components/themed-text';
@@ -229,17 +230,20 @@ export default function EveningScreen() {
           entries.map((entry) => (
             <ThemedView
               key={entry.id}
-              style={[styles.entryRow, { backgroundColor: cardColor, borderColor }]}
+              style={[styles.entryRowWrap, { backgroundColor: cardColor, borderColor }]}
               elevated>
-              <Pressable onPress={() => setViewingImage(entry.imageUri)}>
-                <Image source={{ uri: entry.imageUri }} style={styles.entryImage} contentFit="cover" />
-              </Pressable>
-              <View style={styles.entryBody}>
-                <ThemedText type="defaultSemiBold">{entry.caption}</ThemedText>
-                <ThemedText style={styles.entryMeta}>
-                  {entry.userId === userId ? 'You' : 'Participant'} · {formatTime(entry.timestamp)}
-                </ThemedText>
+              <View style={styles.entryRow}>
+                <Pressable onPress={() => setViewingImage(entry.imageUri)}>
+                  <Image source={{ uri: entry.imageUri }} style={styles.entryImage} contentFit="cover" />
+                </Pressable>
+                <View style={styles.entryBody}>
+                  <ThemedText type="defaultSemiBold">{entry.caption}</ThemedText>
+                  <ThemedText style={styles.entryMeta}>
+                    {entry.userId === userId ? 'You' : 'Participant'} · {formatTime(entry.timestamp)}
+                  </ThemedText>
+                </View>
               </View>
+              <BeerEngagement beerId={entry.id} />
             </ThemedView>
           ))
         )}
@@ -322,14 +326,17 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontWeight: '700',
   },
-  entryRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
+  entryRowWrap: {
+    gap: 10,
     padding: 14,
     borderRadius: 18,
     borderWidth: StyleSheet.hairlineWidth,
     marginBottom: 12,
+  },
+  entryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
   },
   entryImage: {
     width: 56,
