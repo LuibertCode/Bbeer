@@ -57,6 +57,12 @@
         "projectId": "b34ba805-da68-44bf-82fc-461d487b95de"
       }
     },
-    "owner": "luiberinkoodi"
+    "owner": "luiberinkoodi",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/b34ba805-da68-44bf-82fc-461d487b95de"
+    }
   }
 }
