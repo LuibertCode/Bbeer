@@ -1,5 +1,6 @@
+import { useFocusEffect } from '@react-navigation/native';
 import { Image } from 'expo-image';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -34,6 +35,7 @@ export default function FriendsScreen() {
     incomingRequests,
     outgoingRequestIds,
     loading,
+    refreshAll,
     searchProfiles,
     sendRequest,
     cancelRequest,
@@ -77,6 +79,12 @@ export default function FriendsScreen() {
       clearTimeout(timeout);
     };
   }, [query, searchProfiles]);
+
+  useFocusEffect(
+    useCallback(() => {
+      refreshAll().catch(() => {});
+    }, [refreshAll])
+  );
 
   const withPending = async (id: string, action: () => Promise<void>) => {
     setPendingIds((prev) => [...prev, id]);

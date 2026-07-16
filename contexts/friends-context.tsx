@@ -15,6 +15,7 @@ type FriendsContextValue = {
   outgoingRequestIds: string[];
   blockedUsers: Person[];
   loading: boolean;
+  refreshAll: () => Promise<void>;
   searchProfiles: (query: string) => Promise<Person[]>;
   sendRequest: (targetId: string) => Promise<void>;
   cancelRequest: (targetId: string) => Promise<void>;
@@ -192,6 +193,13 @@ export function FriendsProvider({ children }: PropsWithChildren) {
     await refreshBlocked();
   };
 
+  // Used to re-fetch when the Friends tab regains focus, so an incoming
+  // request from a friend shows up without a manual pull-to-refresh or app
+  // reload -- there's no push/realtime channel for friendships yet.
+  const refreshAll = async () => {
+    await Promise.all([refresh(), refreshBlocked()]);
+  };
+
   return (
     <FriendsContext.Provider
       value={{
@@ -200,6 +208,7 @@ export function FriendsProvider({ children }: PropsWithChildren) {
         outgoingRequestIds,
         blockedUsers,
         loading,
+        refreshAll,
         searchProfiles,
         sendRequest,
         cancelRequest,

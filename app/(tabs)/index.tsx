@@ -1,7 +1,8 @@
+import { useFocusEffect } from '@react-navigation/native';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -235,6 +236,12 @@ export default function FeedScreen() {
   const cardColor = useThemeColor({}, 'card');
   const tintSoft = useThemeColor({}, 'tintSoft');
   const scheme = useColorScheme() ?? 'light';
+
+  useFocusEffect(
+    useCallback(() => {
+      refreshFeed().catch(() => {});
+    }, [refreshFeed])
+  );
 
   const handleCloseStartModal = () => {
     if (eveningSaving) return;
