@@ -1,6 +1,8 @@
+import { Image } from 'expo-image';
+import * as ImagePicker from 'expo-image-picker';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
@@ -17,16 +19,38 @@ export function CreateProfileScreen() {
   const textColor = useThemeColor({}, 'text');
   const cardColor = useThemeColor({}, 'card');
   const borderColor = useThemeColor({}, 'border');
+  const tint = useThemeColor({}, 'tint');
+  const tintSoft = useThemeColor({}, 'tintSoft');
 
   const [username, setUsername] = useState('');
+  const [avatarUri, setAvatarUri] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const pickAvatar = async () => {
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) {
+      Alert.alert('Could not open gallery', 'Allow photo access to set a profile picture.');
+      return;
+    }
+
+    const result = await ImagePicker.launchImageLibraryAsync({
+      allowsEditing: true,
+      aspect: [1, 1],
+      mediaTypes: ['images'],
+      quality: 0.7,
+    });
+
+    if (!result.canceled && result.assets[0]) {
+      setAvatarUri(result.assets[0].uri);
+    }
+  };
 
   const handleSubmit = async () => {
     setError(null);
     setSubmitting(true);
     try {
-      await createProfile(username.trim());
+      await createProfile(username.trim(), avatarUri);
     } catch (err) {
       setError(getErrorMessage(err));
     } finally {
@@ -46,6 +70,16 @@ export function CreateProfileScreen() {
           </ThemedText>
 
           <ThemedView style={[styles.card, { backgroundColor: cardColor, borderColor }]} elevated>
+            <Pressable onPress={pickAvatar} style={styles.avatarPickerWrap}>
+              {avatarUri ? (
+                <Image source={{ uri: avatarUri }} style={styles.avatarPicker} contentFit="cover" />
+              ) : (
+                <View style={[styles.avatarPicker, styles.avatarPickerEmpty, { backgroundColor: tintSoft }]}>
+                  <ThemedText style={{ color: tint }}>Add photo</ThemedText>
+                </View>
+              )}
+            </Pressable>
+
             <TextInput
               value={username}
               onChangeText={setUsername}
@@ -110,6 +144,19 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     padding: 18,
     gap: 12,
+  },
+  avatarPickerWrap: {
+    alignSelf: 'center',
+    marginBottom: 4,
+  },
+  avatarPicker: {
+    width: 88,
+    height: 88,
+    borderRadius: 44,
+  },
+  avatarPickerEmpty: {
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   input: {
     borderWidth: StyleSheet.hairlineWidth,

@@ -16,6 +16,7 @@ export type BeerEntry = {
 export type FeedEntry = BeerEntry & {
   userId: string;
   username: string;
+  avatarUrl: string | null;
 };
 
 type BeerContextValue = {
@@ -129,12 +130,13 @@ export function BeerProvider({ children }: PropsWithChildren) {
       .order('created_at', { ascending: false });
     if (error || !data) return;
 
-    const usernames = await profilesById([...new Set(data.map((row) => row.user_id))]);
+    const profiles = await profilesById([...new Set(data.map((row) => row.user_id))]);
     setFeedEntries(
       data.map((row) => ({
         ...fromRow(row),
         userId: row.user_id,
-        username: usernames.get(row.user_id) ?? '?',
+        username: profiles.get(row.user_id)?.username ?? '?',
+        avatarUrl: profiles.get(row.user_id)?.avatarUrl ?? null,
       }))
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -180,7 +182,10 @@ export function BeerProvider({ children }: PropsWithChildren) {
     setEntries((prev) => [newEntry, ...prev]);
     // Evening beers never join the normal feed, see refreshFeed's query above.
     if (!activeEvening) {
-      setFeedEntries((prev) => [{ ...newEntry, userId, username: profile?.username ?? '?' }, ...prev]);
+      setFeedEntries((prev) => [
+        { ...newEntry, userId, username: profile?.username ?? '?', avatarUrl: profile?.avatarUrl ?? null },
+        ...prev,
+      ]);
     }
   };
 

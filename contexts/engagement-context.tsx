@@ -100,8 +100,8 @@ export function EngagementProvider({ children }: PropsWithChildren) {
     if (error) throw error;
 
     const rows = data ?? [];
-    const usernames = await profilesById([...new Set(rows.map((row) => row.user_id))]);
-    return rows.map((row) => fromCommentRow(row, usernames.get(row.user_id) ?? '?'));
+    const profiles = await profilesById([...new Set(rows.map((row) => row.user_id))]);
+    return rows.map((row) => fromCommentRow(row, profiles.get(row.user_id)?.username ?? '?'));
   }, []);
 
   const addComment = useCallback(
@@ -113,8 +113,8 @@ export function EngagementProvider({ children }: PropsWithChildren) {
         .single();
       if (error) throw error;
 
-      const usernames = await profilesById([userId]);
-      return fromCommentRow(data, usernames.get(userId) ?? '?');
+      const profiles = await profilesById([userId]);
+      return fromCommentRow(data, profiles.get(userId)?.username ?? '?');
     },
     [userId]
   );

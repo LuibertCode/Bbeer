@@ -30,6 +30,18 @@ import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { formatDate, formatDateTime, getErrorMessage } from '@/lib/format';
 
+function FeedItemAvatar({ username, avatarUrl }: { username: string; avatarUrl: string | null }) {
+  if (avatarUrl) {
+    return <Image source={{ uri: avatarUrl }} style={styles.cardAvatar} contentFit="cover" />;
+  }
+
+  return (
+    <View style={[styles.cardAvatar, styles.cardAvatarFallback]}>
+      <ThemedText style={styles.cardAvatarFallbackText}>{username.slice(0, 2).toUpperCase()}</ThemedText>
+    </View>
+  );
+}
+
 function FeedItem({ entry }: { entry: FeedEntry }) {
   const cardColor = useThemeColor({}, 'card');
   const borderColor = useThemeColor({}, 'border');
@@ -48,6 +60,7 @@ function FeedItem({ entry }: { entry: FeedEntry }) {
           onPress={() => router.push({ pathname: '/friend', params: { id: entry.userId } })}
           hitSlop={8}
           style={styles.cardUsernameWrap}>
+          <FeedItemAvatar username={entry.username} avatarUrl={entry.avatarUrl} />
           <ThemedText style={styles.cardUsername}>@{entry.username}</ThemedText>
         </Pressable>
       </View>
@@ -574,8 +587,28 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 10,
     left: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
     paddingHorizontal: 4,
     paddingVertical: 4,
+  },
+  cardAvatar: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#ffffffaa',
+  },
+  cardAvatarFallback: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#00000066',
+  },
+  cardAvatarFallbackText: {
+    color: '#fff',
+    fontSize: 10,
+    fontWeight: '700',
   },
   cardUsername: {
     color: '#fff',

@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -9,10 +10,14 @@ import { type Person, useFriends } from '@/contexts/friends-context';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { getErrorMessage } from '@/lib/format';
 
-function Avatar({ username }: { username: string }) {
+function Avatar({ username, avatarUrl }: { username: string; avatarUrl: string | null }) {
   const tint = useThemeColor({}, 'tint');
   const tintSoft = useThemeColor({}, 'tintSoft');
   const initials = username.slice(0, 2).toUpperCase();
+
+  if (avatarUrl) {
+    return <Image source={{ uri: avatarUrl }} style={styles.avatar} contentFit="cover" />;
+  }
 
   return (
     <View style={[styles.avatar, { backgroundColor: tintSoft }]}>
@@ -150,7 +155,7 @@ export default function FriendsScreen() {
                       key={person.id}
                       style={[styles.row, { backgroundColor: cardColor, borderColor }]}
                       elevated>
-                      <Avatar username={person.username} />
+                      <Avatar username={person.username} avatarUrl={person.avatarUrl} />
                       <View style={styles.rowText}>
                         <ThemedText type="defaultSemiBold">{person.username}</ThemedText>
                       </View>
@@ -200,7 +205,7 @@ export default function FriendsScreen() {
                   key={person.id}
                   style={[styles.row, { backgroundColor: cardColor, borderColor }]}
                   elevated>
-                  <Avatar username={person.username} />
+                  <Avatar username={person.username} avatarUrl={person.avatarUrl} />
                   <View style={styles.rowText}>
                     <ThemedText type="defaultSemiBold">{person.username}</ThemedText>
                   </View>
@@ -255,7 +260,7 @@ export default function FriendsScreen() {
                   key={person.id}
                   style={[styles.row, { backgroundColor: cardColor, borderColor }]}
                   elevated>
-                  <Avatar username={person.username} />
+                  <Avatar username={person.username} avatarUrl={person.avatarUrl} />
                   <View style={styles.rowText}>
                     <ThemedText type="defaultSemiBold">{person.username}</ThemedText>
                   </View>

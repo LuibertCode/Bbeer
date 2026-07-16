@@ -54,6 +54,7 @@ export default function FriendProfileScreen() {
   const borderColor = useThemeColor({}, 'border');
 
   const [username, setUsername] = useState<string | null>(null);
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [entries, setEntries] = useState<BeerEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [viewingImage, setViewingImage] = useState<string | null>(null);
@@ -67,9 +68,10 @@ export default function FriendProfileScreen() {
     setLoading(true);
 
     Promise.all([profilesById([id]), fetchUserEntries(id)])
-      .then(([usernames, data]) => {
+      .then(([profiles, data]) => {
         if (cancelled) return;
-        setUsername(usernames.get(id) ?? null);
+        setUsername(profiles.get(id)?.username ?? null);
+        setAvatarUrl(profiles.get(id)?.avatarUrl ?? null);
         setEntries(data);
       })
       .catch(() => {
@@ -111,7 +113,18 @@ export default function FriendProfileScreen() {
   return (
     <SafeAreaView style={styles.safeArea} edges={['bottom']}>
       <ScrollView style={styles.container} contentContainerStyle={styles.contentContainer}>
-        <ThemedText type="title">@{username}</ThemedText>
+        <View style={styles.header}>
+          {avatarUrl ? (
+            <Image source={{ uri: avatarUrl }} style={styles.headerAvatar} contentFit="cover" />
+          ) : (
+            <View style={[styles.headerAvatar, styles.headerAvatarFallback, { backgroundColor: tintSoft }]}>
+              <ThemedText type="defaultSemiBold" style={{ color: tint }}>
+                {username.slice(0, 2).toUpperCase()}
+              </ThemedText>
+            </View>
+          )}
+          <ThemedText type="title">@{username}</ThemedText>
+        </View>
 
         <View style={styles.statsGrid}>
           <ThemedView style={[styles.statCard, { backgroundColor: cardColor, borderColor }]} elevated>
@@ -177,6 +190,20 @@ const styles = StyleSheet.create({
     paddingTop: 16,
     paddingBottom: 32,
     gap: 4,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  headerAvatar: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+  },
+  headerAvatarFallback: {
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   statsGrid: {
     flexDirection: 'row',

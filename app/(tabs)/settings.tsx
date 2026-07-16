@@ -1,4 +1,6 @@
 import { version } from 'expo/package.json';
+import { Image } from 'expo-image';
+import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import {
@@ -101,7 +103,7 @@ function Row({
 
 export default function SettingsScreen() {
   const { session, signOut } = useAuth();
-  const { profile, updateUsername, deleteAccount } = useProfile();
+  const { profile, updateUsername, uploadAvatar, deleteAccount } = useProfile();
   const { forceDarkMode, setForceDarkMode } = useThemePreference();
   const {
     notificationsEnabled,
@@ -113,10 +115,13 @@ export default function SettingsScreen() {
   const [editVisible, setEditVisible] = useState(false);
   const [usernameDraft, setUsernameDraft] = useState('');
   const [saving, setSaving] = useState(false);
+  const [avatarSaving, setAvatarSaving] = useState(false);
   const [deletingAccount, setDeletingAccount] = useState(false);
   const textSecondary = useThemeColor({ light: '#687076', dark: '#9BA1A6' }, 'text');
   const textColor = useThemeColor({}, 'text');
   const cardColor = useThemeColor({}, 'card');
+  const tint = useThemeColor({}, 'tint');
+  const tintSoft = useThemeColor({}, 'tintSoft');
 
   const openEdit = () => {
     setUsernameDraft(profile?.username ?? '');
@@ -126,6 +131,31 @@ export default function SettingsScreen() {
   const closeEdit = () => {
     if (saving) return;
     setEditVisible(false);
+  };
+
+  const handlePickAvatar = async () => {
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) {
+      Alert.alert('Could not open gallery', 'Allow photo access to change your profile picture.');
+      return;
+    }
+
+    const result = await ImagePicker.launchImageLibraryAsync({
+      allowsEditing: true,
+      aspect: [1, 1],
+      mediaTypes: ['images'],
+      quality: 0.7,
+    });
+    if (result.canceled || !result.assets[0]) return;
+
+    setAvatarSaving(true);
+    try {
+      await uploadAvatar(result.assets[0].uri);
+    } catch (error) {
+      Alert.alert('Failed to update photo', getErrorMessage(error));
+    } finally {
+      setAvatarSaving(false);
+    }
   };
 
   const handleSaveUsername = async () => {
@@ -270,6 +300,25 @@ export default function SettingsScreen() {
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <ThemedView style={styles.modalCard} lightColor={cardColor} darkColor={cardColor}>
             <ThemedText type="subtitle">Edit profile</ThemedText>
+
+            <Pressable onPress={handlePickAvatar} disabled={avatarSaving} style={styles.avatarPickerWrap}>
+              {profile?.avatarUrl ? (
+                <Image source={{ uri: profile.avatarUrl }} style={styles.avatarPicker} contentFit="cover" />
+              ) : (
+                <View style={[styles.avatarPicker, styles.avatarPickerEmpty, { backgroundColor: tintSoft }]}>
+                  <ThemedText style={{ color: tint }}>
+                    {(profile?.username ?? '?').slice(0, 2).toUpperCase()}
+                  </ThemedText>
+                </View>
+              )}
+              {avatarSaving && (
+                <View style={[styles.avatarPicker, styles.avatarPickerOverlay]}>
+                  <ActivityIndicator color="#fff" />
+                </View>
+              )}
+              <ThemedText style={styles.avatarPickerLabel}>Change photo</ThemedText>
+            </Pressable>
+
             <ThemedText style={styles.modalLabel}>Username</ThemedText>
             <TextInput
               style={[styles.modalInput, { color: textColor }]}
@@ -366,6 +415,31 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     gap: 10,
+  },
+  avatarPickerWrap: {
+    alignSelf: 'center',
+    alignItems: 'center',
+    gap: 6,
+  },
+  avatarPicker: {
+    width: 76,
+    height: 76,
+    borderRadius: 38,
+  },
+  avatarPickerEmpty: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarPickerOverlay: {
+    position: 'absolute',
+    top: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#00000066',
+  },
+  avatarPickerLabel: {
+    fontSize: 13,
+    opacity: 0.6,
   },
   modalLabel: {
     fontSize: 13,

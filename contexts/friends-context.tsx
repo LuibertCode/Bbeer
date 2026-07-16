@@ -6,6 +6,7 @@ import { supabase } from '@/lib/supabase';
 export type Person = {
   id: string;
   username: string;
+  avatarUrl: string | null;
 };
 
 type FriendsContextValue = {
@@ -26,11 +27,13 @@ type FriendsContextValue = {
 
 const FriendsContext = createContext<FriendsContextValue | undefined>(undefined);
 
-export async function profilesById(ids: string[]): Promise<Map<string, string>> {
+export type ProfileSummary = { username: string; avatarUrl: string | null };
+
+export async function profilesById(ids: string[]): Promise<Map<string, ProfileSummary>> {
   if (ids.length === 0) return new Map();
-  const { data, error } = await supabase.from('profiles').select('id, username').in('id', ids);
+  const { data, error } = await supabase.from('profiles').select('id, username, avatar_url').in('id', ids);
   if (error) throw error;
-  return new Map((data ?? []).map((row) => [row.id, row.username]));
+  return new Map((data ?? []).map((row) => [row.id, { username: row.username, avatarUrl: row.avatar_url }]));
 }
 
 export function FriendsProvider({ children }: PropsWithChildren) {
@@ -59,10 +62,15 @@ export function FriendsProvider({ children }: PropsWithChildren) {
       .filter((r) => r.status === 'pending' && r.user_id === userId)
       .map((r) => r.friend_id);
 
-    const usernames = await profilesById([...acceptedIds, ...incomingIds]);
+    const profiles = await profilesById([...acceptedIds, ...incomingIds]);
+    const toPerson = (id: string): Person => ({
+      id,
+      username: profiles.get(id)?.username ?? '?',
+      avatarUrl: profiles.get(id)?.avatarUrl ?? null,
+    });
 
-    setFriends(acceptedIds.map((id) => ({ id, username: usernames.get(id) ?? '?' })));
-    setIncomingRequests(incomingIds.map((id) => ({ id, username: usernames.get(id) ?? '?' })));
+    setFriends(acceptedIds.map(toPerson));
+    setIncomingRequests(incomingIds.map(toPerson));
     setOutgoingRequestIds(outgoingIds);
   }, [userId]);
 
@@ -71,8 +79,10 @@ export function FriendsProvider({ children }: PropsWithChildren) {
     if (error) throw error;
 
     const ids = (data ?? []).map((row) => row.blocked_id);
-    const usernames = await profilesById(ids);
-    setBlockedUsers(ids.map((id) => ({ id, username: usernames.get(id) ?? '?' })));
+    const profiles = await profilesById(ids);
+    setBlockedUsers(
+      ids.map((id) => ({ id, username: profiles.get(id)?.username ?? '?', avatarUrl: profiles.get(id)?.avatarUrl ?? null }))
+    );
   }, [userId]);
 
   useEffect(() => {
@@ -97,7 +107,11 @@ export function FriendsProvider({ children }: PropsWithChildren) {
     const { data, error } = await supabase.rpc('search_profiles', { p_query: q });
     if (error) throw error;
 
-    return data ?? [];
+    return (data ?? []).map((row: { id: string; username: string; avatar_url: string | null }) => ({
+      id: row.id,
+      username: row.username,
+      avatarUrl: row.avatar_url,
+    }));
   };
 
   const sendRequest = async (targetId: string) => {

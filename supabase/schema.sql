@@ -16,6 +16,10 @@ create unique index if not exists profiles_username_lower_idx on public.profiles
 -- Doesn't affect an existing friend's ability to see the profile elsewhere.
 alter table public.profiles add column if not exists discoverable boolean not null default true;
 
+-- Public URL of the user's avatar photo, stored in the "avatars" bucket at
+-- "<user_id>/avatar.jpg" (see storage policies below). Null until they set one.
+alter table public.profiles add column if not exists avatar_url text;
+
 create table if not exists public.friendships (
   user_id uuid not null references auth.users (id) on delete cascade,
   friend_id uuid not null references auth.users (id) on delete cascade,
@@ -224,14 +228,18 @@ grant execute on function public.accept_friend_request(uuid) to authenticated;
 -- across every row of "blocks" (whose own RLS only lets a user read blocks
 -- *they* created) in order to hide a profile from search when either side
 -- has blocked the other, on top of the plain discoverable/self checks.
+-- CREATE OR REPLACE can't change an existing function's return columns, so
+-- the avatar_url column added below requires dropping it first.
+drop function if exists public.search_profiles(text);
+
 create or replace function public.search_profiles(p_query text)
-returns table(id uuid, username text)
+returns table(id uuid, username text, avatar_url text)
 language sql
 security definer
 set search_path = public
 stable
 as $$
-  select p.id, p.username
+  select p.id, p.username, p.avatar_url
   from public.profiles p
   where p.username ilike '%' || p_query || '%'
     and p.id <> auth.uid()
@@ -458,6 +466,44 @@ create policy "Users can delete own beer photos"
   on storage.objects for delete
   using (
     bucket_id = 'beer-photos'
+    and auth.uid()::text = (storage.foldername(name))[1]
+  );
+
+-- Public bucket, same folder-scoping as beer-photos above, except avatars
+-- live at a fixed "<user_id>/avatar.jpg" path (see uploadAvatar() in
+-- profile-context.tsx) so a new upload overwrites the old one -- that upsert
+-- needs both an insert and an update policy, unlike beer-photos which is
+-- insert-only.
+insert into storage.buckets (id, name, public)
+values ('avatars', 'avatars', true)
+on conflict (id) do nothing;
+
+drop policy if exists "Users can upload own avatar" on storage.objects;
+create policy "Users can upload own avatar"
+  on storage.objects for insert
+  with check (
+    bucket_id = 'avatars'
+    and auth.uid()::text = (storage.foldername(name))[1]
+  );
+
+drop policy if exists "Users can replace own avatar" on storage.objects;
+create policy "Users can replace own avatar"
+  on storage.objects for update
+  using (
+    bucket_id = 'avatars'
+    and auth.uid()::text = (storage.foldername(name))[1]
+  );
+
+drop policy if exists "Public can view avatars" on storage.objects;
+create policy "Public can view avatars"
+  on storage.objects for select
+  using (bucket_id = 'avatars');
+
+drop policy if exists "Users can delete own avatar" on storage.objects;
+create policy "Users can delete own avatar"
+  on storage.objects for delete
+  using (
+    bucket_id = 'avatars'
     and auth.uid()::text = (storage.foldername(name))[1]
   );
 

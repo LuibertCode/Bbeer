@@ -7,13 +7,26 @@ export type Profile = {
   id: string;
   username: string;
   discoverable: boolean;
+  avatarUrl: string | null;
 };
+
+type ProfileRow = {
+  id: string;
+  username: string;
+  discoverable: boolean;
+  avatar_url: string | null;
+};
+
+function fromRow(row: ProfileRow): Profile {
+  return { id: row.id, username: row.username, discoverable: row.discoverable, avatarUrl: row.avatar_url };
+}
 
 type ProfileContextValue = {
   profile: Profile | null;
   loading: boolean;
-  createProfile: (username: string) => Promise<void>;
+  createProfile: (username: string, avatarUri?: string | null) => Promise<void>;
   updateUsername: (username: string) => Promise<void>;
+  uploadAvatar: (imageUri: string) => Promise<void>;
   setDiscoverable: (value: boolean) => Promise<void>;
   deleteAccount: () => Promise<void>;
 };
@@ -41,12 +54,12 @@ export function ProfileProvider({ children }: PropsWithChildren) {
 
     supabase
       .from('profiles')
-      .select('id, username, discoverable')
+      .select('id, username, discoverable, avatar_url')
       .eq('id', userId)
       .maybeSingle()
       .then(({ data, error }) => {
         if (cancelled) return;
-        if (!error && data) setProfile(data);
+        if (!error && data) setProfile(fromRow(data));
         setLoading(false);
       });
 
@@ -55,13 +68,34 @@ export function ProfileProvider({ children }: PropsWithChildren) {
     };
   }, [userId]);
 
-  const createProfile = async (username: string) => {
+  // Fixed "<user_id>/avatar.jpg" path (upsert: true) so a re-upload replaces
+  // the old file instead of accumulating one per change, unlike beer photos.
+  // The public URL never changes when the file is replaced, so a cache-bust
+  // query param is appended -- otherwise <Image> (which caches by URI) would
+  // keep showing the old photo after a change.
+  const uploadAvatarFile = async (imageUri: string): Promise<string> => {
+    const path = `${userId}/avatar.jpg`;
+
+    const response = await fetch(imageUri);
+    const arrayBuffer = await response.arrayBuffer();
+
+    const { error: uploadError } = await supabase.storage
+      .from('avatars')
+      .upload(path, arrayBuffer, { contentType: 'image/jpeg', upsert: true });
+    if (uploadError) throw uploadError;
+
+    const { data: publicUrlData } = supabase.storage.from('avatars').getPublicUrl(path);
+    return `${publicUrlData.publicUrl}?t=${Date.now()}`;
+  };
+
+  const createProfile = async (username: string, avatarUri?: string | null) => {
     validateUsername(username);
+    const avatarUrl = avatarUri ? await uploadAvatarFile(avatarUri) : null;
 
     const { data, error } = await supabase
       .from('profiles')
-      .insert({ id: userId, username })
-      .select('id, username, discoverable')
+      .insert({ id: userId, username, avatar_url: avatarUrl })
+      .select('id, username, discoverable, avatar_url')
       .single();
 
     if (error) {
@@ -69,7 +103,7 @@ export function ProfileProvider({ children }: PropsWithChildren) {
       throw error;
     }
 
-    setProfile(data);
+    setProfile(fromRow(data));
   };
 
   const updateUsername = async (username: string) => {
@@ -79,7 +113,7 @@ export function ProfileProvider({ children }: PropsWithChildren) {
       .from('profiles')
       .update({ username })
       .eq('id', userId)
-      .select('id, username, discoverable')
+      .select('id, username, discoverable, avatar_url')
       .single();
 
     if (error) {
@@ -87,7 +121,21 @@ export function ProfileProvider({ children }: PropsWithChildren) {
       throw error;
     }
 
-    setProfile(data);
+    setProfile(fromRow(data));
+  };
+
+  const uploadAvatar = async (imageUri: string) => {
+    const avatarUrl = await uploadAvatarFile(imageUri);
+
+    const { data, error } = await supabase
+      .from('profiles')
+      .update({ avatar_url: avatarUrl })
+      .eq('id', userId)
+      .select('id, username, discoverable, avatar_url')
+      .single();
+    if (error) throw error;
+
+    setProfile(fromRow(data));
   };
 
   const setDiscoverable = async (value: boolean) => {
@@ -95,11 +143,11 @@ export function ProfileProvider({ children }: PropsWithChildren) {
       .from('profiles')
       .update({ discoverable: value })
       .eq('id', userId)
-      .select('id, username, discoverable')
+      .select('id, username, discoverable, avatar_url')
       .single();
     if (error) throw error;
 
-    setProfile(data);
+    setProfile(fromRow(data));
   };
 
   // Deleting auth.users cascades through every other table (see
@@ -110,15 +158,15 @@ export function ProfileProvider({ children }: PropsWithChildren) {
   // while auth.uid() -- which the storage RLS policies key off -- still
   // resolves to this user.
   const deleteAccount = async () => {
-    const { data: files, error: listError } = await supabase.storage
-      .from('beer-photos')
-      .list(userId, { limit: 1000 });
-    if (listError) throw listError;
+    for (const bucket of ['beer-photos', 'avatars']) {
+      const { data: files, error: listError } = await supabase.storage.from(bucket).list(userId, { limit: 1000 });
+      if (listError) throw listError;
 
-    if (files && files.length > 0) {
-      const paths = files.map((file) => `${userId}/${file.name}`);
-      const { error: removeError } = await supabase.storage.from('beer-photos').remove(paths);
-      if (removeError) throw removeError;
+      if (files && files.length > 0) {
+        const paths = files.map((file) => `${userId}/${file.name}`);
+        const { error: removeError } = await supabase.storage.from(bucket).remove(paths);
+        if (removeError) throw removeError;
+      }
     }
 
     const { error } = await supabase.rpc('delete_own_account');
@@ -127,7 +175,7 @@ export function ProfileProvider({ children }: PropsWithChildren) {
 
   return (
     <ProfileContext.Provider
-      value={{ profile, loading, createProfile, updateUsername, setDiscoverable, deleteAccount }}>
+      value={{ profile, loading, createProfile, updateUsername, uploadAvatar, setDiscoverable, deleteAccount }}>
       {children}
     </ProfileContext.Provider>
   );
