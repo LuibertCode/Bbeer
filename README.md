@@ -1,4 +1,7 @@
-# Welcome to your Expo app 👋
+#
+Code I did to build social media app for documenting beer drinking with friends. Used AI to this project.
+
+Welcome to your Expo app 👋
 
 This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
 
