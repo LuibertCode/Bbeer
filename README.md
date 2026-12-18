@@ -1,5 +1,38 @@
 #
-Code I did to build social media app for documenting beer drinking with friends. Used AI to this project.
+A cross-platform social media app for tracking and sharing beer drinking, inspired by Strava. Used AI (Claude Code) heavily on this project.
+
+## Features
+- User registration and login
+- Logging drinks
+- Friends and activity feed
+- Likes and comments
+- Statistics and leaderboards
+- Photo uploads
+- Push notifications
+- Runs on iOS, Android and web
+
+## Technologies
+- TypeScript
+- React Native and Expo (Expo Router)
+- Supabase (PostgreSQL database, authentication and backend)
+- PL/pgSQL (database functions)
+
+## Installation and usage
+1. Clone the repository:
+   git clone https://github.com/LuibertCode/Bbeer.git
+2. Install dependencies:
+   npm install
+3. Create a Supabase project and add your keys to a `.env` file:
+   EXPO_PUBLIC_SUPABASE_URL=your-url
+   EXPO_PUBLIC_SUPABASE_ANON_KEY=your-key
+4. Start the app:
+   npm start
+   (or npm run android / npm run ios / npm run web)
+
+## Author
+Luukas Hietala
+
+
 
 Welcome to your Expo app 👋
 
